@@ -1,0 +1,143 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=DM+Sans:wght@300;400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --rust: #C44B2B;
+  --gold: #D4A853;
+  --cream: #F5EDD6;
+  --dark: #1A1208;
+  --pine: #2D4A2D;
+  --bark: #6B4226;
+  --cream-light: #FAF5E8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--cream-light);
+  color: var(--dark);
+  font-family: 'DM Sans', sans-serif;
+}
+
+h1, h2, h3, .font-display {
+  font-family: 'Playfair Display', serif;
+}
+
+/* Texture overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='4' height='4' fill='transparent'/%3E%3Ccircle cx='1' cy='1' r='0.5' fill='%23C44B2B' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* KWF Button styles */
+.btn-primary {
+  background: var(--rust);
+  color: var(--cream);
+  padding: 12px 28px;
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.03em;
+}
+
+.btn-primary:hover {
+  background: #A83D22;
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--rust);
+  padding: 12px 28px;
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 500;
+  border: 2px solid var(--rust);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-secondary:hover {
+  background: var(--rust);
+  color: var(--cream);
+}
+
+/* Card */
+.kwf-card {
+  background: white;
+  border: 1px solid rgba(196, 75, 43, 0.12);
+  box-shadow: 0 2px 16px rgba(26, 18, 8, 0.06);
+}
+
+/* Input styles */
+.kwf-input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1.5px solid rgba(107, 66, 38, 0.3);
+  background: white;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  color: var(--dark);
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.kwf-input:focus {
+  border-color: var(--rust);
+}
+
+.kwf-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bark);
+  margin-bottom: 6px;
+}
+
+/* Status badges */
+.badge-pending {
+  background: #FEF3C7;
+  color: #92400E;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 99px;
+}
+
+.badge-confirmed {
+  background: #D1FAE5;
+  color: #065F46;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 99px;
+}
+
+.badge-rejected {
+  background: #FEE2E2;
+  color: #991B1B;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 99px;
+}
+
+/* Snowflake decoration */
+@keyframes snowfall {
+  0% { transform: translateY(-10px) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.6; }
+  90% { opacity: 0.4; }
+  100% { transform: translateY(100vh) rotate(360deg); opacity: 0; }
+}
