@@ -168,7 +168,7 @@ export default function HomePage() {
 
         {/* Admin link - subtle */}
         <p style={{ marginTop: '60px', fontSize: '12px', color: 'rgba(107,66,38,0.4)' }}>
-          <Link href="/admin" style={{ color: 'inherit', textDecoration: 'none' }}>
+          <Link href="/admin/login" style={{ color: 'inherit', textDecoration: 'none' }}>
             Admin Access
           </Link>
         </p>
