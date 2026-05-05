@@ -8,9 +8,14 @@ export async function POST(req: NextRequest) {
 
     const [user] = await sql`
       SELECT * FROM admin_users 
-      WHERE username = ${username} AND password_hash = ${password} AND is_approved = TRUE
+      WHERE username = ${username} AND password_hash = ${password}
     `;
-    if (!user) return NextResponse.json({ error: 'Invalid credentials or access not approved yet' }, { status: 401 });
+    if (!user) return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    
+    // Check approval if column exists
+    if (user.is_approved === false) {
+      return NextResponse.json({ error: 'Your access has not been approved yet' }, { status: 401 });
+    }
 
     const res = NextResponse.json({ success: true, role: user.role, username: user.username });
     res.cookies.set('kwf_admin', JSON.stringify({ username: user.username, role: user.role }), {
