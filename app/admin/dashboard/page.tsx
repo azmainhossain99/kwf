@@ -126,7 +126,7 @@ export default function AdminDashboard() {
       <div style={{ background: 'var(--dark)', padding: '0 24px', display: 'flex', alignItems: 'center', height: '52px', gap: '4px' }}>
         <span style={{ fontFamily: "'Playfair Display', serif", color: 'var(--gold)', fontSize: '18px', fontWeight: 700, marginRight: '20px' }}>KWF Admin</span>
         {navItems.map(n => (
-          <button key={n.key} onClick={() => setView(n.key as any)} style={{ background: 'none', border: 'none', color: view === n.key ? 'var(--gold)' : 'rgba(255,255,255,0.45)', fontSize: '13px', cursor: 'pointer', padding: '0 12px', height: '100%', borderBottom: view === n.key ? '2px solid var(--gold)' : '2px solid transparent', fontFamily: "'DM Sans', sans-serif' }}>
+          <button key={n.key} onClick={() => setView(n.key as any)} style={{ background: 'none', border: 'none', color: view === n.key ? 'var(--gold)' : 'rgba(255,255,255,0.45)', fontSize: '13px', cursor: 'pointer', padding: '0 12px', height: '100%', borderBottom: view === n.key ? '2px solid var(--gold)' : '2px solid transparent', fontFamily: "'DM Sans', sans-serif" }}>
             {n.label}
           </button>
         ))}
