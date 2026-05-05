@@ -85,6 +85,18 @@ export default function HomePage() {
               Register Now →
             </button>
           </Link>
+          <Link href="/track">
+            <button style={{
+              background: 'transparent', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.15)',
+              padding: '16px 32px', fontSize: '15px', fontWeight: 500,
+              cursor: 'pointer', fontFamily: "'DM Sans', sans-serif",
+              transition: 'all 0.2s',
+            }}
+            onMouseEnter={e => { (e.target as any).style.borderColor = 'var(--gold)'; (e.target as any).style.color = 'var(--gold)'; }}
+            onMouseLeave={e => { (e.target as any).style.borderColor = 'rgba(255,255,255,0.15)'; (e.target as any).style.color = 'rgba(255,255,255,0.6)'; }}>
+              Track My Ticket
+            </button>
+          </Link>
         </div>
 
         {/* Info pills */}

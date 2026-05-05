@@ -268,10 +268,11 @@ export default function RegisterPage() {
                   <option value="bkash">bKash</option>
                   <option value="nagad">Nagad</option>
                   <option value="bank">Bank Transfer</option>
+                  <option value="cash">Cash (In Person)</option>
                 </select>
               </div>
               <div>
-                <label className="kwf-label">Your {form.payment_method === 'bank' ? 'Account' : 'Mobile'} Number *</label>
+                <label className="kwf-label">Your {form.payment_method === 'bank' ? 'Account' : form.payment_method === 'cash' ? 'Name/Note' : 'Mobile'} Number {form.payment_method === 'cash' ? '(Optional)' : '*'}</label>
                 <input className="kwf-input" name="payment_number" value={form.payment_number} onChange={handleChange} placeholder="Number used to send payment" />
               </div>
               <div>
