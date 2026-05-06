@@ -110,6 +110,11 @@ export default function AdminDashboard() {
     {key:'settings',label:'Settings',icon:'⚙️'},
   ];
 
+  const externalNav = [
+    {href:'/admin/games',label:'🎮 Games Manager'},
+    {href:'/scanner',label:'📷 Food Scanner',target:'_blank'},
+  ];
+
   const statCards = stats ? [
     {label:'Total Registrations',value:stats.total_registrations,icon:'🎫',color:'#C44B2B',bg:'rgba(196,75,43,0.08)'},
     {label:'Confirmed',value:stats.confirmed,icon:'✅',color:'#065F46',bg:'rgba(6,95,70,0.08)'},
@@ -154,6 +159,16 @@ export default function AdminDashboard() {
             </button>
           ))}
         </nav>
+
+        {/* External links */}
+        <div style={{padding:'0 12px 8px',display:'flex',flexDirection:'column',gap:'4px'}}>
+          <p style={{fontSize:'10px',color:'rgba(255,255,255,0.2)',letterSpacing:'0.1em',textTransform:'uppercase',padding:'4px 14px',marginBottom:'2px'}}>Tools</p>
+          {externalNav.map(n=>(
+            <a key={n.href} href={n.href} target={(n as any).target} style={{display:'flex',alignItems:'center',gap:'10px',padding:'9px 14px',color:'rgba(255,255,255,0.4)',fontSize:'13px',textDecoration:'none',borderRadius:'6px',border:'1px solid transparent',transition:'all 0.15s'}}>
+              {n.label}
+            </a>
+          ))}
+        </div>
 
         {/* User + logout */}
         <div style={{padding:'16px',borderTop:'1px solid rgba(255,255,255,0.06)'}}>

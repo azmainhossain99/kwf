@@ -183,8 +183,11 @@ body::after {
 }
 .ornament::after { background: linear-gradient(90deg, var(--gold), transparent); }
 
-/* Custom snowflake cursor */
-*, *::before, *::after { cursor: none !important; }
+/* Custom snowflake cursor - only on desktop */
+@media (pointer: fine) {
+  body { cursor: none !important; }
+  a, button, input, select, textarea, [role="button"] { cursor: none !important; }
+}
 
 #kwf-cursor {
   position: fixed;
