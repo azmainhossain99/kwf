@@ -186,7 +186,9 @@ body::after {
 /* Custom snowflake cursor - only on desktop */
 @media (pointer: fine) {
   body { cursor: none !important; }
-  a, button, input, select, textarea, [role="button"] { cursor: none !important; }
+  /* Buttons and links get pointer/hand cursor visually via snowflake scale */
+  a, button, [role="button"], select { cursor: none !important; }
+  input, textarea { cursor: none !important; }
 }
 
 #kwf-cursor {

@@ -103,16 +103,61 @@ export default function GamesPage() {
     setScanning(false);
   };
 
+  // Two-step scan: first fetch history, then admin decides
+  const [scanHistory, setScanHistory] = useState<any>(null); // ticket + game_history
+  const [pendingToken, setPendingToken] = useState('');
+  const [deleteGameForm, setDeleteGameForm] = useState<{game: Game; password: string} | null>(null);
+
   const doScan = async (token: string) => {
     if (!selectedGame) return;
+    setPendingToken(token);
+    // Step 1: fetch ticket info + game history (no registration yet)
+    const res = await fetch(`/api/games/scan?qr_token=${token}`);
+    const data = await res.json();
+    if (!res.ok) { setScanError(data.error || 'Invalid QR'); setScanResult({ error: true }); return; }
+    setScanHistory(data); // show history to admin
+  };
+
+  const confirmScan = async (action: 'accept' | 'reject') => {
+    if (!selectedGame || !pendingToken) return;
+    if (action === 'reject') {
+      setScanHistory(null); setPendingToken(''); setScanResult({ rejected: true });
+      return;
+    }
     const res = await fetch('/api/games/scan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ qr_token: token, game_id: selectedGame.id }),
+      body: JSON.stringify({ qr_token: pendingToken, game_id: selectedGame.id, action: 'accept' }),
     });
     const data = await res.json();
+    setScanHistory(null); setPendingToken('');
     if (!res.ok) { setScanError(data.error); setScanResult({ error: true, ...data }); }
     else { setScanResult(data); fetchGames(); }
+  };
+
+  const deleteGame = async () => {
+    if (!deleteGameForm || !user) return;
+    const res = await fetch('/api/games', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ game_id: deleteGameForm.game.id, username: user.username, password: deleteGameForm.password }),
+    });
+    const data = await res.json();
+    if (!res.ok) { alert(data.error); return; }
+    setDeleteGameForm(null);
+    if (selectedGame?.id === deleteGameForm.game.id) setSelectedGame(null);
+    fetchGames();
+  };
+
+  const removeParticipant = async (participantId: number, fullName: string) => {
+    if (!confirm(`Remove ${fullName} from this game? They will regain a game slot.`)) return;
+    await fetch('/api/games/participants', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ participant_id: participantId }),
+    });
+    if (selectedGame) fetchParticipants(selectedGame.id);
+    fetchGames();
   };
 
   const markResult = async () => {
@@ -209,6 +254,8 @@ export default function GamesPage() {
                     <button onClick={() => { setSelectedGame(g); setView('participants'); }} style={{ background: 'rgba(196,75,43,0.08)', color: 'var(--rust)', border: '1px solid rgba(196,75,43,0.2)', padding: '7px 14px', fontSize: '12px', cursor: 'pointer', borderRadius: '4px', fontFamily: "'DM Sans', sans-serif" }}>👥 Participants</button>
                     {g.status === 'upcoming' && <button onClick={() => updateStatus(g.id, 'active')} style={{ background: '#065F46', color: 'white', border: 'none', padding: '7px 14px', fontSize: '12px', cursor: 'pointer', borderRadius: '4px', fontFamily: "'DM Sans', sans-serif" }}>▶ Start</button>}
                     {g.status === 'active' && <button onClick={() => updateStatus(g.id, 'completed')} style={{ background: '#6B7280', color: 'white', border: 'none', padding: '7px 14px', fontSize: '12px', cursor: 'pointer', borderRadius: '4px', fontFamily: "'DM Sans', sans-serif" }}>■ End</button>}
+                    {g.status === 'completed' && <button onClick={() => { if (confirm('Reopen this game? Participants are kept.')) updateStatus(g.id, 'active'); }} style={{ background: '#92400E', color: 'white', border: 'none', padding: '7px 14px', fontSize: '12px', cursor: 'pointer', borderRadius: '4px', fontFamily: "'DM Sans', sans-serif" }}>↺ Reopen</button>}
+                    {user?.role === 'superadmin' && <button onClick={() => setDeleteGameForm({ game: g, password: '' })} style={{ background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA', padding: '7px 12px', fontSize: '12px', cursor: 'pointer', borderRadius: '4px' }}>🗑</button>}
                   </div>
                 </div>
               ))}
@@ -238,7 +285,8 @@ export default function GamesPage() {
               </div>
             )}
 
-            {selectedGame && !scanning && !scanResult && (
+            {/* Step 1: Scan */}
+            {selectedGame && !scanning && !scanResult && !scanHistory && (
               <div style={{ textAlign: 'center' }}>
                 <div style={{ width: '140px', height: '140px', border: '2px solid rgba(196,75,43,0.2)', margin: '0 auto 24px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '56px', borderRadius: '12px', background: 'white' }}>🎮</div>
                 <button onClick={startScanner} className="btn-primary" style={{ width: '100%', padding: '14px', borderRadius: '6px', fontSize: '15px' }}>📷 Scan Ticket QR</button>
@@ -252,31 +300,75 @@ export default function GamesPage() {
               </div>
             )}
 
+            {/* Step 2: Show history — admin decides */}
+            {scanHistory && !scanResult && (
+              <div>
+                <div style={{ background: 'white', border: '1px solid rgba(196,75,43,0.12)', borderRadius: '8px', padding: '20px', marginBottom: '16px' }}>
+                  <p style={{ fontFamily: "'Playfair Display', serif", fontSize: '20px', fontWeight: 700, marginBottom: '2px' }}>{scanHistory.registration?.full_name}</p>
+                  <p style={{ fontSize: '13px', color: 'var(--bark)', marginBottom: '14px' }}>{scanHistory.registration?.reg_id} · {scanHistory.registration?.ticket_name} · {scanHistory.registration?.phone}</p>
+
+                  <p style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--bark)', marginBottom: '10px' }}>
+                    Game History ({scanHistory.game_history?.length || 0} game{scanHistory.game_history?.length !== 1 ? 's' : ''} participated)
+                  </p>
+
+                  {scanHistory.game_history?.length === 0 && (
+                    <p style={{ fontSize: '13px', color: 'rgba(107,66,38,0.5)', fontStyle: 'italic', marginBottom: '8px' }}>No games joined yet</p>
+                  )}
+                  {scanHistory.game_history?.map((gh: any) => (
+                    <div key={gh.participant_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: 'rgba(196,75,43,0.04)', borderRadius: '4px', marginBottom: '6px', fontSize: '13px' }}>
+                      <span style={{ fontWeight: 500 }}>{gh.game_name}</span>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <span style={{ fontSize: '11px', color: 'var(--bark)' }}>{gh.result}</span>
+                        <span style={{ background: gh.game_status === 'completed' ? '#F3F4F6' : '#D1FAE5', color: gh.game_status === 'completed' ? '#6B7280' : '#065F46', padding: '1px 8px', borderRadius: '99px', fontSize: '10px', fontWeight: 600 }}>{gh.game_status}</span>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Check if already in this game */}
+                  {scanHistory.game_history?.some((gh: any) => gh.game_id === selectedGame?.id) && (
+                    <div style={{ background: '#FEF3C7', border: '1px solid #FDE68A', padding: '10px 14px', borderRadius: '6px', marginTop: '10px', fontSize: '13px', color: '#92400E' }}>
+                      ⚠ Already registered in <strong>{selectedGame?.name}</strong>
+                    </div>
+                  )}
+                </div>
+
+                <p style={{ fontSize: '13px', color: 'var(--bark)', marginBottom: '12px', textAlign: 'center' }}>
+                  Allow this attendee into <strong>{selectedGame?.name}</strong>?
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <button onClick={() => confirmScan('reject')} style={{ padding: '13px', background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA', borderRadius: '6px', cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", fontWeight: 600, fontSize: '14px' }}>
+                    ✕ Dump / Reject
+                  </button>
+                  <button onClick={() => confirmScan('accept')} style={{ padding: '13px', background: '#065F46', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", fontWeight: 600, fontSize: '14px' }}>
+                    ✓ Allow In
+                  </button>
+                </div>
+                <button onClick={() => { setScanHistory(null); setPendingToken(''); }} style={{ width: '100%', marginTop: '10px', padding: '10px', background: 'transparent', border: '1px solid rgba(196,75,43,0.15)', color: 'var(--bark)', cursor: 'pointer', borderRadius: '6px', fontSize: '13px' }}>← Scan Again</button>
+              </div>
+            )}
+
             {scanResult && (
               <div style={{ marginTop: '16px' }}>
                 <div style={{
                   padding: '20px', borderRadius: '8px', marginBottom: '16px',
-                  background: scanResult.error ? '#FEF2F2' : '#F0FDF4',
-                  border: `1px solid ${scanResult.error ? '#FECACA' : '#BBF7D0'}`,
+                  background: scanResult.error ? '#FEF2F2' : scanResult.rejected ? '#F8FAFC' : '#F0FDF4',
+                  border: `1px solid ${scanResult.error ? '#FECACA' : scanResult.rejected ? '#E2E8F0' : '#BBF7D0'}`,
                 }}>
                   {scanResult.error ? (
-                    <>
-                      <p style={{ fontWeight: 700, color: '#991B1B', fontSize: '16px', marginBottom: '6px' }}>⛔ {scanError}</p>
-                      {scanResult.games_used !== undefined && (
-                        <p style={{ fontSize: '13px', color: '#991B1B' }}>Used {scanResult.games_used}/{scanResult.max_games} game entries</p>
-                      )}
-                    </>
+                    <p style={{ fontWeight: 700, color: '#991B1B', fontSize: '16px' }}>⛔ {scanError}</p>
+                  ) : scanResult.rejected ? (
+                    <p style={{ fontWeight: 700, color: '#64748B', fontSize: '16px' }}>↩ Attendee was not registered (rejected)</p>
                   ) : (
                     <>
                       <p style={{ fontWeight: 700, color: '#065F46', fontSize: '16px', marginBottom: '8px' }}>✅ Registered Successfully!</p>
                       <p style={{ fontFamily: "'Playfair Display', serif", fontSize: '18px', fontWeight: 700, marginBottom: '2px' }}>{scanResult.registration?.full_name}</p>
-                      <p style={{ fontSize: '13px', color: '#065F46', marginBottom: '8px' }}>{scanResult.registration?.reg_id} · {scanResult.registration?.ticket_name}</p>
-                      <p style={{ fontSize: '13px', color: '#065F46' }}>Game entries used: <strong>{scanResult.games_used}/{scanResult.max_games}</strong></p>
+                      <p style={{ fontSize: '13px', color: '#065F46', marginBottom: '6px' }}>{scanResult.registration?.reg_id} · {scanResult.registration?.ticket_name}</p>
+                      <p style={{ fontSize: '13px', color: '#065F46' }}>Total games joined: <strong>{scanResult.total_games_joined}</strong></p>
                     </>
                   )}
                 </div>
                 <div style={{ display: 'flex', gap: '10px' }}>
-                  <button onClick={() => { setScanResult(null); setScanError(''); }} className="btn-primary" style={{ flex: 1, borderRadius: '6px' }}>Scan Next →</button>
+                  <button onClick={() => { setScanResult(null); setScanError(''); setScanHistory(null); setPendingToken(''); }} className="btn-primary" style={{ flex: 1, borderRadius: '6px' }}>Scan Next →</button>
                   <button onClick={() => { setSelectedGame(selectedGame); setView('participants'); }} className="btn-secondary" style={{ flex: 1, borderRadius: '6px' }}>View List</button>
                 </div>
               </div>
@@ -351,10 +443,16 @@ export default function GamesPage() {
                             ) : <span style={{ color: 'rgba(107,66,38,0.3)' }}>—</span>}
                           </td>
                           <td style={{ padding: '12px 16px' }}>
-                            <button onClick={() => setEditResult({ p, prize: p.prize_description || '' })}
-                              style={{ background: 'rgba(196,75,43,0.08)', color: 'var(--rust)', border: '1px solid rgba(196,75,43,0.2)', padding: '5px 12px', fontSize: '12px', cursor: 'pointer', borderRadius: '4px' }}>
-                              Edit Result
-                            </button>
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              <button onClick={() => setEditResult({ p, prize: p.prize_description || '' })}
+                                style={{ background: 'rgba(196,75,43,0.08)', color: 'var(--rust)', border: '1px solid rgba(196,75,43,0.2)', padding: '5px 12px', fontSize: '12px', cursor: 'pointer', borderRadius: '4px' }}>
+                                Edit
+                              </button>
+                              <button onClick={() => removeParticipant(p.id, p.full_name)}
+                                style={{ background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA', padding: '5px 10px', fontSize: '12px', cursor: 'pointer', borderRadius: '4px' }}>
+                                ✕ Remove
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -392,6 +490,34 @@ export default function GamesPage() {
           </div>
         )}
       </div>
+
+      {/* Delete Game Modal — superadmin only */}
+      {deleteGameForm && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '20px' }}>
+          <div style={{ background: 'white', padding: '28px', maxWidth: '380px', width: '100%', borderRadius: '8px', boxShadow: '0 20px 60px rgba(0,0,0,0.4)' }}>
+            <div style={{ fontSize: '32px', marginBottom: '12px', textAlign: 'center' }}>🗑</div>
+            <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: '20px', marginBottom: '8px', textAlign: 'center' }}>Delete Game?</h3>
+            <p style={{ color: 'var(--bark)', fontSize: '14px', textAlign: 'center', marginBottom: '6px' }}>
+              <strong style={{ color: 'var(--rust)' }}>{deleteGameForm.game.name}</strong>
+            </p>
+            <p style={{ color: '#991B1B', fontSize: '13px', textAlign: 'center', marginBottom: '20px' }}>
+              This will permanently delete the game and all {deleteGameForm.game.participant_count} participant records. This cannot be undone.
+            </p>
+            <div style={{ marginBottom: '16px' }}>
+              <label className="kwf-label">Superadmin Password to Confirm</label>
+              <input type="password" className="kwf-input" value={deleteGameForm.password}
+                onChange={e => setDeleteGameForm(f => f ? { ...f, password: e.target.value } : f)}
+                placeholder="Enter your superadmin password" />
+            </div>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button onClick={() => setDeleteGameForm(null)} className="btn-secondary" style={{ flex: 1 }}>Cancel</button>
+              <button onClick={deleteGame} style={{ flex: 1, padding: '11px', background: '#991B1B', color: 'white', border: 'none', cursor: 'pointer', borderRadius: '4px', fontFamily: "'DM Sans', sans-serif", fontWeight: 600 }}>
+                Delete Forever
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Edit Result Modal */}
       {editResult && (

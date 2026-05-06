@@ -72,3 +72,24 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
+
+// DELETE — delete a game (superadmin only, requires password confirmation)
+export async function DELETE(req: NextRequest) {
+  try {
+    const { game_id, username, password } = await req.json();
+    
+    // Verify superadmin
+    const [admin] = await sql`
+      SELECT * FROM admin_users WHERE username = ${username} AND password_hash = ${password} AND role = 'superadmin'
+    `;
+    if (!admin) return NextResponse.json({ error: 'Superadmin credentials incorrect' }, { status: 401 });
+
+    // Delete participants first, then game
+    await sql`DELETE FROM game_participants WHERE game_id = ${game_id}`;
+    await sql`DELETE FROM games WHERE id = ${game_id}`;
+    
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}

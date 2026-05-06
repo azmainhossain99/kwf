@@ -27,6 +27,19 @@ export async function GET(req: NextRequest) {
   }
 }
 
+// DELETE — remove a participant (frees up their game slot)
+export async function DELETE(req: NextRequest) {
+  try {
+    const { participant_id } = await req.json();
+    if (!participant_id) return NextResponse.json({ error: 'participant_id required' }, { status: 400 });
+
+    await sql`DELETE FROM game_participants WHERE id = ${participant_id}`;
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
 // PATCH — mark a participant's result (winner, runner_up, etc.)
 export async function PATCH(req: NextRequest) {
   try {
