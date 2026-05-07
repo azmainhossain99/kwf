@@ -5,21 +5,24 @@ if (!process.env.DATABASE_URL) {
 }
 
 const sql = neon(process.env.DATABASE_URL);
-
 export default sql;
 
-// Helper: generate a readable registration ID like KWF-2025-00042
-export function generateRegId(sequenceNum: number): string {
+// Generate a random, unpredictable Reg ID: KWF-2025-XXXXX (alphanumeric, not sequential)
+export function generateRegId(): string {
   const year = new Date().getFullYear();
-  const padded = String(sequenceNum).padStart(5, '0');
-  return `KWF-${year}-${padded}`;
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let id = '';
+  for (let i = 0; i < 6; i++) {
+    id += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `KWF-${year}-${id}`;
 }
 
-// Helper: generate a unique QR token
+// Generate a unique QR token
 export function generateQrToken(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no ambiguous chars
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYz23456789';
   let token = '';
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 16; i++) {
     token += chars[Math.floor(Math.random() * chars.length)];
   }
   return token;

@@ -188,7 +188,7 @@ export default function GamesPage() {
       {/* Top nav */}
       <div style={{ background: 'var(--dark)', padding: '0 24px', display: 'flex', alignItems: 'center', height: '52px', gap: '8px', position: 'sticky', top: 0, zIndex: 40 }}>
         <span style={{ fontFamily: "'Playfair Display', serif", color: 'var(--gold)', fontSize: '17px', marginRight: '8px' }}>🎮 KWF Games</span>
-        {(['games', 'scan', 'participants', 'settings'] as View[]).map(v => (
+        {(['games', 'scan', 'participants', ...(user?.role === 'superadmin' ? ['settings'] : [])] as View[]).map(v => (
           <button key={v} onClick={() => setView(v)}
             style={{ background: 'none', border: 'none', color: view === v ? 'var(--gold)' : 'rgba(255,255,255,0.4)', fontSize: '13px', cursor: 'pointer', padding: '0 10px', height: '100%', borderBottom: view === v ? '2px solid var(--gold)' : '2px solid transparent', fontFamily: "'DM Sans', sans-serif", textTransform: 'capitalize' }}>
             {v === 'participants' ? (selectedGame ? `${selectedGame.name} — Participants` : 'Participants') : v}
@@ -209,11 +209,11 @@ export default function GamesPage() {
                 <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: '26px', color: 'var(--dark)' }}>Games</h1>
                 <p style={{ color: 'var(--bark)', fontSize: '13px' }}>{games.length} game{games.length !== 1 ? 's' : ''} created</p>
               </div>
-              <button onClick={() => setShowNewGame(true)} className="btn-primary" style={{ borderRadius: '6px' }}>+ New Game</button>
+              {user?.role === 'superadmin' && <button onClick={() => setShowNewGame(true)} className="btn-primary" style={{ borderRadius: '6px' }}>+ New Game</button>}
             </div>
 
             {/* New game form */}
-            {showNewGame && (
+            {showNewGame && user?.role === 'superadmin' && (
               <div style={{ background: 'white', border: '1px solid rgba(196,75,43,0.12)', borderRadius: '8px', padding: '24px', marginBottom: '20px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
                 <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: '18px', marginBottom: '18px' }}>Create New Game</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
@@ -287,9 +287,14 @@ export default function GamesPage() {
 
             {/* Step 1: Scan */}
             {selectedGame && !scanning && !scanResult && !scanHistory && (
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ width: '140px', height: '140px', border: '2px solid rgba(196,75,43,0.2)', margin: '0 auto 24px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '56px', borderRadius: '12px', background: 'white' }}>🎮</div>
-                <button onClick={startScanner} className="btn-primary" style={{ width: '100%', padding: '14px', borderRadius: '6px', fontSize: '15px' }}>📷 Scan Ticket QR</button>
+              <div>
+                <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+                  <div style={{ width: '140px', height: '140px', border: '2px solid rgba(196,75,43,0.2)', margin: '0 auto 24px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '56px', borderRadius: '12px', background: 'white' }}>🎮</div>
+                  <button onClick={startScanner} className="btn-primary" style={{ width: '100%', padding: '14px', borderRadius: '6px', fontSize: '15px' }}>📷 Scan Ticket QR</button>
+                </div>
+
+                {/* Manual guest entry */}
+                <ManualGuestEntry gameId={selectedGame.id} onSuccess={() => { fetchGames(); if (selectedGame) fetchParticipants(selectedGame.id); }} />
               </div>
             )}
 
@@ -555,6 +560,67 @@ export default function GamesPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ManualGuestEntry({ gameId, onSuccess }: { gameId: number; onSuccess: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [notes, setNotes] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const submit = async () => {
+    if (!name.trim()) { setMsg('Name is required'); return; }
+    setLoading(true); setMsg('');
+    const res = await fetch('/api/games/manual', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ game_id: gameId, guest_name: name, guest_phone: phone, notes }),
+    });
+    const data = await res.json();
+    setLoading(false);
+    if (!res.ok) { setMsg(data.error); return; }
+    setMsg('✓ Guest added!');
+    setName(''); setPhone(''); setNotes('');
+    onSuccess();
+    setTimeout(() => { setMsg(''); setOpen(false); }, 1500);
+  };
+
+  if (!open) return (
+    <div style={{ marginTop: '12px', textAlign: 'center' }}>
+      <button onClick={() => setOpen(true)} style={{ background: 'none', border: '1px dashed rgba(196,75,43,0.3)', color: 'var(--bark)', padding: '9px 18px', fontSize: '13px', cursor: 'pointer', borderRadius: '6px', width: '100%' }}>
+        + Manual Guest Entry (no ticket)
+      </button>
+    </div>
+  );
+
+  return (
+    <div style={{ marginTop: '12px', background: 'rgba(196,75,43,0.04)', border: '1px solid rgba(196,75,43,0.15)', padding: '16px', borderRadius: '6px' }}>
+      <p style={{ fontWeight: 600, fontSize: '14px', marginBottom: '12px', color: 'var(--dark)' }}>Manual Guest Entry</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '12px' }}>
+        <div>
+          <label className="kwf-label">Guest Name *</label>
+          <input className="kwf-input" value={name} onChange={e => setName(e.target.value)} placeholder="Full name" style={{ borderRadius: '4px' }} />
+        </div>
+        <div>
+          <label className="kwf-label">Phone (optional)</label>
+          <input className="kwf-input" value={phone} onChange={e => setPhone(e.target.value)} placeholder="01XXXXXXXXX" style={{ borderRadius: '4px' }} />
+        </div>
+        <div>
+          <label className="kwf-label">Note (optional)</label>
+          <input className="kwf-input" value={notes} onChange={e => setNotes(e.target.value)} placeholder="e.g. VIP guest, organizer's family" style={{ borderRadius: '4px' }} />
+        </div>
+      </div>
+      {msg && <p style={{ color: msg.startsWith('✓') ? '#065F46' : 'var(--rust)', fontSize: '13px', marginBottom: '10px' }}>{msg}</p>}
+      <div style={{ display: 'flex', gap: '8px' }}>
+        <button onClick={() => { setOpen(false); setMsg(''); }} className="btn-secondary" style={{ flex: 1, borderRadius: '4px', padding: '9px' }}>Cancel</button>
+        <button onClick={submit} disabled={loading} className="btn-primary" style={{ flex: 1, borderRadius: '4px', padding: '9px' }}>
+          {loading ? 'Adding...' : 'Add Guest →'}
+        </button>
+      </div>
     </div>
   );
 }

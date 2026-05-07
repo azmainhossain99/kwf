@@ -60,3 +60,6 @@ CREATE INDEX IF NOT EXISTS idx_login_attempts_username ON login_attempts(usernam
 
 -- Verify
 SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;
+
+-- Add schedule column to event_settings
+ALTER TABLE event_settings ADD COLUMN IF NOT EXISTS schedule JSONB DEFAULT '[]';

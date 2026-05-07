@@ -7,7 +7,8 @@ interface PaymentStat { payment_method:string; count:string; revenue:string; }
 interface Reg { id:number; reg_id:string; full_name:string; phone:string; email:string; payment_status:string; amount_paid:number; ticket_name:string; created_at:string; payment_method:string; transaction_id:string; payment_number:string; food_total:number; food_served:number; }
 interface AdminRequest { id:number; full_name:string; email:string; reason:string; status:string; created_at:string; }
 interface AdminUser { id:number; username:string; role:string; is_approved:boolean; created_at:string; }
-interface EventSettings { title:string; date:string; time:string; venue:string; address:string; description:string; bkash_number:string; nagad_number:string; contact_phone:string; contact_email:string; }
+interface ScheduleItem { time: string; title: string; description: string; }
+interface EventSettings { title:string; date:string; time:string; venue:string; address:string; description:string; bkash_number:string; nagad_number:string; contact_phone:string; contact_email:string; schedule: ScheduleItem[]; }
 
 type View = 'dashboard'|'registrations'|'requests'|'event'|'settings';
 
@@ -80,7 +81,7 @@ export default function AdminDashboard() {
   const [approveForm, setApproveForm] = useState<{id:number;username:string;password:string}|null>(null);
   const [pwForm, setPwForm] = useState({current:'',newPw:'',confirm:'',targetUser:''});
   const [pwMsg, setPwMsg] = useState('');
-  const [eventSettings, setEventSettings] = useState<EventSettings>({ title:'Khaleque Winter Festival 2025', date:'', time:'', venue:'', address:'', description:'', bkash_number:'', nagad_number:'', contact_phone:'', contact_email:'' });
+  const [eventSettings, setEventSettings] = useState<EventSettings>({ title:'Khaleque Winter Festival 2025', date:'', time:'', venue:'', address:'', description:'', bkash_number:'', nagad_number:'', contact_phone:'', contact_email:'', schedule:[] });
   const [eventMsg, setEventMsg] = useState('');
 
   useEffect(() => {
@@ -389,11 +390,17 @@ export default function AdminDashboard() {
 
         {/* EVENT SETTINGS */}
         {view==='event'&&(
-          <div className="page-enter" style={{maxWidth:'680px'}}>
-            <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:'26px',color:'var(--dark)',marginBottom:'4px'}}>Event Details</h1>
-            <p style={{color:'var(--bark)',fontSize:'13px',marginBottom:'24px'}}>These details appear on the public registration page</p>
-            <div style={{background:'white',border:'1px solid rgba(196,75,43,0.08)',borderRadius:'8px',padding:'24px',boxShadow:'0 1px 4px rgba(0,0,0,0.04)'}}>
-              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'16px'}}>
+          <div className="page-enter" style={{maxWidth:'700px'}}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'4px',flexWrap:'wrap',gap:'10px'}}>
+              <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:'26px',color:'var(--dark)'}}>Event Details</h1>
+              <a href="/event" target="_blank" style={{fontSize:'13px',color:'var(--rust)',textDecoration:'none',border:'1px solid rgba(196,75,43,0.2)',padding:'6px 14px',borderRadius:'4px'}}>👁 Preview Public Page →</a>
+            </div>
+            <p style={{color:'var(--bark)',fontSize:'13px',marginBottom:'24px'}}>This information appears on the public Event page at <strong>/event</strong></p>
+
+            {/* Basic info */}
+            <div style={{background:'white',border:'1px solid rgba(196,75,43,0.08)',borderRadius:'8px',padding:'22px',marginBottom:'16px',boxShadow:'0 1px 4px rgba(0,0,0,0.04)'}}>
+              <p style={{fontFamily:"'Playfair Display',serif",fontSize:'16px',fontWeight:700,marginBottom:'16px',color:'var(--dark)'}}>Basic Info</p>
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'14px'}}>
                 {[
                   {key:'title',label:'Event Title',full:true,ph:'Khaleque Winter Festival 2025'},
                   {key:'description',label:'Description',full:true,ph:'A brief description of the event...'},
@@ -401,24 +408,61 @@ export default function AdminDashboard() {
                   {key:'time',label:'Event Time',ph:'e.g. 5:00 PM – 10:00 PM'},
                   {key:'venue',label:'Venue Name',ph:'e.g. Bashundhara City Hall'},
                   {key:'address',label:'Full Address',ph:'Road 1, Block A, Bashundhara...'},
-                  {key:'bkash_number',label:'bKash Number',ph:'01XXXXXXXXX'},
-                  {key:'nagad_number',label:'Nagad Number',ph:'01XXXXXXXXX'},
                   {key:'contact_phone',label:'Contact Phone',ph:'01XXXXXXXXX'},
                   {key:'contact_email',label:'Contact Email',ph:'contact@kwf.com'},
+                  {key:'bkash_number',label:'bKash Number',ph:'01XXXXXXXXX'},
+                  {key:'nagad_number',label:'Nagad Number',ph:'01XXXXXXXXX'},
                 ].map(f=>(
                   <div key={f.key} style={{gridColumn:f.full?'1/-1':'auto'}}>
                     <label className="kwf-label">{f.label}</label>
                     {f.key==='description'
-                      ?<textarea className="kwf-input" rows={3} value={(eventSettings as any)[f.key]} onChange={e=>setEventSettings(s=>({...s,[f.key]:e.target.value}))} placeholder={f.ph} style={{resize:'none'}}/>
-                      :<input className="kwf-input" value={(eventSettings as any)[f.key]} onChange={e=>setEventSettings(s=>({...s,[f.key]:e.target.value}))} placeholder={f.ph}/>
+                      ?<textarea className="kwf-input" rows={3} value={(eventSettings as any)[f.key]||''} onChange={e=>setEventSettings(s=>({...s,[f.key]:e.target.value}))} placeholder={f.ph} style={{resize:'none'}}/>
+                      :<input className="kwf-input" value={(eventSettings as any)[f.key]||''} onChange={e=>setEventSettings(s=>({...s,[f.key]:e.target.value}))} placeholder={f.ph}/>
                     }
                   </div>
                 ))}
               </div>
-              <div style={{marginTop:'20px',display:'flex',alignItems:'center',gap:'12px'}}>
-                <button onClick={saveEventSettings} className="btn-primary" style={{borderRadius:'6px'}}>Save Event Details</button>
-                {eventMsg&&<p style={{color:eventMsg.startsWith('✓')?'#065F46':'var(--rust)',fontSize:'13px'}}>{eventMsg}</p>}
+            </div>
+
+            {/* Schedule segments */}
+            <div style={{background:'white',border:'1px solid rgba(196,75,43,0.08)',borderRadius:'8px',padding:'22px',marginBottom:'16px',boxShadow:'0 1px 4px rgba(0,0,0,0.04)'}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'16px'}}>
+                <p style={{fontFamily:"'Playfair Display',serif",fontSize:'16px',fontWeight:700,color:'var(--dark)'}}>Programme / Schedule</p>
+                <button onClick={()=>setEventSettings(s=>({...s,schedule:[...(s.schedule||[]),{time:'',title:'',description:''}]}))}
+                  style={{background:'var(--rust)',color:'white',border:'none',padding:'6px 14px',fontSize:'12px',cursor:'pointer',borderRadius:'4px',fontFamily:"'DM Sans',sans-serif",fontWeight:500}}>
+                  + Add Segment
+                </button>
               </div>
+              {(!eventSettings.schedule || eventSettings.schedule.length===0) && (
+                <p style={{color:'var(--bark)',fontSize:'13px',fontStyle:'italic',textAlign:'center',padding:'16px 0'}}>No schedule segments yet. Click "+ Add Segment" to start.</p>
+              )}
+              {(eventSettings.schedule||[]).map((seg,idx)=>(
+                <div key={idx} style={{display:'grid',gridTemplateColumns:'100px 1fr 1fr auto',gap:'10px',marginBottom:'10px',alignItems:'flex-start'}}>
+                  <div>
+                    {idx===0&&<label className="kwf-label">Time</label>}
+                    <input className="kwf-input" value={seg.time} onChange={e=>{ const s=[...(eventSettings.schedule||[])]; s[idx]={...s[idx],time:e.target.value}; setEventSettings(es=>({...es,schedule:s})); }} placeholder="7:00 PM"/>
+                  </div>
+                  <div>
+                    {idx===0&&<label className="kwf-label">Segment Title</label>}
+                    <input className="kwf-input" value={seg.title} onChange={e=>{ const s=[...(eventSettings.schedule||[])]; s[idx]={...s[idx],title:e.target.value}; setEventSettings(es=>({...es,schedule:s})); }} placeholder="e.g. Opening Ceremony"/>
+                  </div>
+                  <div>
+                    {idx===0&&<label className="kwf-label">Description (optional)</label>}
+                    <input className="kwf-input" value={seg.description} onChange={e=>{ const s=[...(eventSettings.schedule||[])]; s[idx]={...s[idx],description:e.target.value}; setEventSettings(es=>({...es,schedule:s})); }} placeholder="Brief detail..."/>
+                  </div>
+                  <div style={{paddingTop:idx===0?'22px':'0'}}>
+                    <button onClick={()=>{ const s=[...(eventSettings.schedule||[])]; s.splice(idx,1); setEventSettings(es=>({...es,schedule:s})); }}
+                      style={{width:'34px',height:'38px',background:'#FEE2E2',color:'#991B1B',border:'1px solid #FECACA',cursor:'pointer',borderRadius:'4px',fontSize:'16px'}}>
+                      ×
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{display:'flex',alignItems:'center',gap:'12px'}}>
+              <button onClick={saveEventSettings} className="btn-primary" style={{borderRadius:'6px'}}>Save All Changes</button>
+              {eventMsg&&<p style={{color:eventMsg.startsWith('✓')?'#065F46':'var(--rust)',fontSize:'13px'}}>{eventMsg}</p>}
             </div>
           </div>
         )}
