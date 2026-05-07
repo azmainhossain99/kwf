@@ -87,7 +87,7 @@ export default function MoneyFlowPage() {
     }}>{label}</button>
   );
 
-  const allUsers = [...new Set([...staffSummary.map(s => s.username)])];
+  const allUsers = staffSummary.map(s => s.username).filter((v, i, a) => a.indexOf(v) === i);
 
   return (
     <div style={{ minHeight: '100vh', background: '#F4EFE6', fontFamily: "'DM Sans', sans-serif" }}>
