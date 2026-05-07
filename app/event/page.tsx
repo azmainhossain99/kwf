@@ -51,7 +51,7 @@ export default function EventPage() {
           ← Back to Home
         </Link>
 
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', background: 'rgba(212,168,83,0.1)', border: '1px solid rgba(212,168,83,0.2)', padding: '6px 18px', borderRadius: '99px', marginBottom: '24px', display: 'block', width: 'fit-content', margin: '0 auto 24px' }}>
+        <div style={{ display: 'block', alignItems: 'center', gap: '10px', background: 'rgba(212,168,83,0.1)', border: '1px solid rgba(212,168,83,0.2)', padding: '6px 18px', borderRadius: '99px', width: 'fit-content', margin: '0 auto 24px' }}>
           <span style={{ fontSize: '11px', letterSpacing: '0.18em', color: 'var(--gold)', textTransform: 'uppercase' }}>❄ Event Information ❄</span>
         </div>
 
