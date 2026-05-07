@@ -2,100 +2,191 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
-interface Schedule { time: string; title: string; description: string; }
-interface EventSettings { title:string; date:string; time:string; venue:string; address:string; description:string; contact_phone:string; contact_email:string; schedule: Schedule[]; }
+interface ScheduleItem { time: string; title: string; description: string; }
+interface EventData {
+  title: string; date: string; time: string; venue: string; address: string;
+  description: string; contact_phone: string; contact_email: string;
+  bkash_number: string; nagad_number: string; schedule: ScheduleItem[];
+}
 
 export default function EventPage() {
-  const [event, setEvent] = useState<EventSettings|null>(null);
+  const [event, setEvent] = useState<EventData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/admin/event').then(r=>r.json()).then(d=>{ setEvent(d.settings); setLoading(false); }).catch(()=>setLoading(false));
+    fetch('/api/admin/event')
+      .then(r => r.json())
+      .then(d => {
+        if (d.settings) {
+          const s = d.settings;
+          setEvent({
+            ...s,
+            schedule: typeof s.schedule === 'string' ? JSON.parse(s.schedule) : (s.schedule || []),
+          });
+        }
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
   }, []);
 
-  if (loading) return <div style={{minHeight:'100vh',background:'var(--dark)',display:'flex',alignItems:'center',justifyContent:'center',color:'white'}}>Loading...</div>;
-
-  const defaultEvent: EventSettings = {
-    title:'Khaleque Winter Festival 2025', date:'', time:'', venue:'', address:'',
-    description:'An evening of warmth, food & celebration.',
-    contact_phone:'', contact_email:'', schedule:[],
-  };
-  const e = event || defaultEvent;
+  const flakes = ['❄', '❅', '❆'];
 
   return (
-    <main style={{minHeight:'100vh',background:'var(--dark)',color:'white',fontFamily:"'DM Sans',sans-serif"}}>
-      {/* Hero */}
-      <div style={{background:'radial-gradient(ellipse at 50% 0%,rgba(212,168,83,0.12) 0%,transparent 60%)',borderBottom:'1px solid rgba(212,168,83,0.1)',padding:'60px 24px 48px',textAlign:'center',position:'relative'}}>
-        <Link href="/" style={{fontSize:'12px',color:'rgba(255,255,255,0.3)',textDecoration:'none',display:'block',marginBottom:'24px'}}>← Back to Home</Link>
-        <div style={{display:'inline-flex',alignItems:'center',gap:'10px',background:'rgba(212,168,83,0.1)',border:'1px solid rgba(212,168,83,0.25)',padding:'5px 16px',marginBottom:'24px',borderRadius:'99px'}}>
-          <span style={{color:'var(--gold)',fontSize:'12px'}}>❄</span>
-          <span style={{fontSize:'11px',letterSpacing:'0.15em',color:'var(--gold)',textTransform:'uppercase'}}>Event Information</span>
-        </div>
-        <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:'clamp(36px,7vw,72px)',fontWeight:900,lineHeight:1,marginBottom:'16px'}}>{e.title}</h1>
-        {e.description && <p style={{maxWidth:'480px',margin:'0 auto 28px',color:'rgba(255,255,255,0.5)',fontSize:'15px',lineHeight:1.8}}>{e.description}</p>}
+    <main style={{ minHeight: '100vh', background: 'var(--dark)', color: 'white', fontFamily: "'DM Sans', sans-serif", overflowX: 'hidden' }}>
 
-        {/* Date/Time/Venue pills */}
-        <div style={{display:'flex',flexWrap:'wrap',gap:'12px',justifyContent:'center',marginTop:'8px'}}>
-          {e.date && <div style={{background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.1)',padding:'10px 20px',borderRadius:'6px',fontSize:'14px'}}>
-            <span style={{color:'var(--gold)',marginRight:'8px'}}>📅</span>{e.date}
-          </div>}
-          {e.time && <div style={{background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.1)',padding:'10px 20px',borderRadius:'6px',fontSize:'14px'}}>
-            <span style={{color:'var(--gold)',marginRight:'8px'}}>🕔</span>{e.time}
-          </div>}
-          {e.venue && <div style={{background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.1)',padding:'10px 20px',borderRadius:'6px',fontSize:'14px'}}>
-            <span style={{color:'var(--gold)',marginRight:'8px'}}>📍</span>{e.venue}
-          </div>}
+      {/* Hero */}
+      <div style={{
+        position: 'relative', padding: '80px 24px 60px', textAlign: 'center',
+        background: 'radial-gradient(ellipse at 50% 0%, rgba(212,168,83,0.15) 0%, transparent 65%)',
+        borderBottom: '1px solid rgba(212,168,83,0.1)',
+      }}>
+        {/* Decorative snowflakes */}
+        {['10%','90%','5%','95%','50%'].map((left, i) => (
+          <span key={i} style={{ position: 'absolute', left, top: `${20 + i * 15}%`, fontSize: `${14 + i * 4}px`, color: 'var(--gold)', opacity: 0.08, pointerEvents: 'none' }}>
+            {flakes[i % 3]}
+          </span>
+        ))}
+
+        <Link href="/" style={{ fontSize: '12px', color: 'rgba(255,255,255,0.3)', textDecoration: 'none', display: 'inline-block', marginBottom: '28px' }}>
+          ← Back to Home
+        </Link>
+
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', background: 'rgba(212,168,83,0.1)', border: '1px solid rgba(212,168,83,0.2)', padding: '6px 18px', borderRadius: '99px', marginBottom: '24px', display: 'block', width: 'fit-content', margin: '0 auto 24px' }}>
+          <span style={{ fontSize: '11px', letterSpacing: '0.18em', color: 'var(--gold)', textTransform: 'uppercase' }}>❄ Event Information ❄</span>
         </div>
-        {e.address && <p style={{color:'rgba(255,255,255,0.3)',fontSize:'13px',marginTop:'12px'}}>{e.address}</p>}
+
+        {loading ? (
+          <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '16px' }}>Loading event details...</p>
+        ) : !event ? (
+          <div>
+            <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: 'clamp(40px, 8vw, 80px)', fontWeight: 900, lineHeight: 1, marginBottom: '16px' }}>Khaleque Winter Festival 2025</h1>
+            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '15px' }}>Event details coming soon. Check back later!</p>
+          </div>
+        ) : (
+          <>
+            <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: 'clamp(40px, 8vw, 80px)', fontWeight: 900, lineHeight: 1, marginBottom: '20px' }}>
+              {event.title || 'Khaleque Winter Festival 2025'}
+            </h1>
+            {event.description && (
+              <p style={{ maxWidth: '560px', margin: '0 auto 32px', color: 'rgba(255,255,255,0.5)', fontSize: '15px', lineHeight: 1.8 }}>
+                {event.description}
+              </p>
+            )}
+
+            {/* Key info pills */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'center' }}>
+              {event.date && (
+                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(212,168,83,0.2)', padding: '12px 22px', borderRadius: '6px' }}>
+                  <p style={{ fontSize: '10px', color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '4px' }}>Date</p>
+                  <p style={{ fontSize: '15px', fontWeight: 600 }}>📅 {event.date}</p>
+                </div>
+              )}
+              {event.time && (
+                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(212,168,83,0.2)', padding: '12px 22px', borderRadius: '6px' }}>
+                  <p style={{ fontSize: '10px', color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '4px' }}>Time</p>
+                  <p style={{ fontSize: '15px', fontWeight: 600 }}>🕔 {event.time}</p>
+                </div>
+              )}
+              {event.venue && (
+                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(212,168,83,0.2)', padding: '12px 22px', borderRadius: '6px' }}>
+                  <p style={{ fontSize: '10px', color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '4px' }}>Venue</p>
+                  <p style={{ fontSize: '15px', fontWeight: 600 }}>📍 {event.venue}</p>
+                </div>
+              )}
+            </div>
+            {event.address && (
+              <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '13px', marginTop: '14px' }}>{event.address}</p>
+            )}
+          </>
+        )}
       </div>
 
-      <div style={{maxWidth:'720px',margin:'0 auto',padding:'48px 24px'}}>
+      {/* Content */}
+      {event && (
+        <div style={{ maxWidth: '760px', margin: '0 auto', padding: '56px 24px' }}>
 
-        {/* Schedule */}
-        {e.schedule && e.schedule.length > 0 && (
-          <div style={{marginBottom:'48px'}}>
-            <p style={{fontSize:'11px',letterSpacing:'0.18em',color:'var(--gold)',textTransform:'uppercase',marginBottom:'8px',fontWeight:600}}>Programme</p>
-            <h2 style={{fontFamily:"'Playfair Display',serif",fontSize:'28px',color:'white',marginBottom:'28px'}}>Schedule</h2>
-            <div style={{position:'relative'}}>
-              {/* Timeline line */}
-              <div style={{position:'absolute',left:'52px',top:0,bottom:0,width:'1px',background:'linear-gradient(180deg,var(--gold),transparent)'}}/>
-              <div style={{display:'flex',flexDirection:'column',gap:'0'}}>
-                {e.schedule.map((seg, idx) => (
-                  <div key={idx} style={{display:'flex',gap:'24px',alignItems:'flex-start',marginBottom:'28px',position:'relative'}}>
-                    {/* Time */}
-                    <div style={{width:'52px',flexShrink:0,textAlign:'right'}}>
-                      <span style={{fontSize:'12px',color:'var(--gold)',fontWeight:600,whiteSpace:'nowrap'}}>{seg.time}</span>
+          {/* Schedule */}
+          {event.schedule && event.schedule.length > 0 && (
+            <section style={{ marginBottom: '56px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '32px' }}>
+                <div>
+                  <p style={{ fontSize: '11px', color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.18em', fontWeight: 600, marginBottom: '4px' }}>Programme</p>
+                  <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: 'clamp(24px, 4vw, 36px)', color: 'white' }}>Event Schedule</h2>
+                </div>
+              </div>
+
+              <div style={{ position: 'relative' }}>
+                {/* Timeline line */}
+                <div style={{ position: 'absolute', left: '76px', top: '8px', bottom: '8px', width: '1px', background: 'linear-gradient(180deg, rgba(212,168,83,0.6) 0%, rgba(212,168,83,0.1) 100%)' }} />
+
+                {event.schedule.map((seg, idx) => (
+                  <div key={idx} style={{ display: 'flex', gap: '0', marginBottom: idx < event.schedule.length - 1 ? '32px' : '0', position: 'relative' }}>
+                    {/* Time column */}
+                    <div style={{ width: '72px', flexShrink: 0, paddingTop: '4px', textAlign: 'right', paddingRight: '0' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--gold)', fontWeight: 700, whiteSpace: 'nowrap' }}>{seg.time}</span>
                     </div>
+
                     {/* Dot */}
-                    <div style={{width:'10px',height:'10px',borderRadius:'50%',background:'var(--gold)',flexShrink:0,marginTop:'4px',zIndex:1,boxShadow:'0 0 8px rgba(212,168,83,0.6)'}}/>
+                    <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--gold)', flexShrink: 0, margin: '5px 20px 0 5px', zIndex: 1, boxShadow: '0 0 10px rgba(212,168,83,0.7)' }} />
+
                     {/* Content */}
-                    <div style={{flex:1,paddingBottom:'4px'}}>
-                      <p style={{fontFamily:"'Playfair Display',serif",fontSize:'17px',fontWeight:700,color:'white',marginBottom:'4px'}}>{seg.title}</p>
-                      {seg.description && <p style={{fontSize:'13px',color:'rgba(255,255,255,0.45)',lineHeight:1.6}}>{seg.description}</p>}
+                    <div style={{ flex: 1, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', padding: '16px 20px', borderRadius: '8px' }}>
+                      <p style={{ fontFamily: "'Playfair Display', serif", fontSize: '18px', fontWeight: 700, color: 'white', marginBottom: seg.description ? '6px' : '0' }}>{seg.title}</p>
+                      {seg.description && <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.45)', lineHeight: 1.6 }}>{seg.description}</p>}
                     </div>
                   </div>
                 ))}
               </div>
+            </section>
+          )}
+
+          {/* Contact & Payment Info */}
+          {(event.contact_phone || event.contact_email || event.bkash_number || event.nagad_number) && (
+            <section style={{ marginBottom: '48px' }}>
+              <p style={{ fontSize: '11px', color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.18em', fontWeight: 600, marginBottom: '16px' }}>Contact & Payment</p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>
+                {event.contact_phone && (
+                  <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', padding: '16px', borderRadius: '8px' }}>
+                    <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Phone</p>
+                    <p style={{ color: 'white', fontSize: '14px', fontWeight: 500 }}>📞 {event.contact_phone}</p>
+                  </div>
+                )}
+                {event.contact_email && (
+                  <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', padding: '16px', borderRadius: '8px' }}>
+                    <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Email</p>
+                    <p style={{ color: 'white', fontSize: '14px', fontWeight: 500 }}>✉ {event.contact_email}</p>
+                  </div>
+                )}
+                {event.bkash_number && (
+                  <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', padding: '16px', borderRadius: '8px' }}>
+                    <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>bKash</p>
+                    <p style={{ color: '#E40177', fontSize: '14px', fontWeight: 500 }}>💳 {event.bkash_number}</p>
+                  </div>
+                )}
+                {event.nagad_number && (
+                  <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', padding: '16px', borderRadius: '8px' }}>
+                    <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.35)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Nagad</p>
+                    <p style={{ color: '#F7941D', fontSize: '14px', fontWeight: 500 }}>💳 {event.nagad_number}</p>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* CTA */}
+          <div style={{ textAlign: 'center', padding: '40px 0', borderTop: '1px solid rgba(212,168,83,0.1)' }}>
+            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '14px', marginBottom: '20px' }}>Ready to join us?</p>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <Link href="/register">
+                <button className="btn-primary" style={{ padding: '14px 36px', fontSize: '15px' }}>Get Your Ticket →</button>
+              </Link>
+              <Link href="/track">
+                <button className="btn-secondary" style={{ padding: '13px 28px', fontSize: '14px' }}>Track My Ticket</button>
+              </Link>
             </div>
           </div>
-        )}
-
-        {/* Contact */}
-        {(e.contact_phone || e.contact_email) && (
-          <div style={{background:'rgba(255,255,255,0.03)',border:'1px solid rgba(255,255,255,0.08)',padding:'24px',borderRadius:'8px',marginBottom:'32px'}}>
-            <p style={{fontSize:'11px',letterSpacing:'0.15em',color:'var(--gold)',textTransform:'uppercase',marginBottom:'14px',fontWeight:600}}>Contact</p>
-            {e.contact_phone && <p style={{color:'rgba(255,255,255,0.6)',marginBottom:'8px',fontSize:'14px'}}>📞 {e.contact_phone}</p>}
-            {e.contact_email && <p style={{color:'rgba(255,255,255,0.6)',fontSize:'14px'}}>✉ {e.contact_email}</p>}
-          </div>
-        )}
-
-        {/* CTA */}
-        <div style={{textAlign:'center'}}>
-          <Link href="/register">
-            <button className="btn-primary" style={{padding:'14px 40px',fontSize:'15px',borderRadius:'4px'}}>Get Your Ticket →</button>
-          </Link>
         </div>
-      </div>
+      )}
     </main>
   );
 }

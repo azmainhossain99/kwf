@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
       rows = await sql`
         SELECT r.*, t.name as ticket_name FROM registrations r
         JOIN ticket_types t ON r.ticket_type_id = t.id
-        WHERE COALESCE(r.is_deleted, FALSE) = FALSE AND (
+        WHERE r.is_deleted IS NOT TRUE AND (
           r.reg_id ILIKE ${'%'+search+'%'} OR
           r.full_name ILIKE ${'%'+search+'%'} OR
           r.phone ILIKE ${'%'+search+'%'}
@@ -71,14 +71,14 @@ export async function GET(req: NextRequest) {
       rows = await sql`
         SELECT r.*, t.name as ticket_name FROM registrations r
         JOIN ticket_types t ON r.ticket_type_id = t.id
-        WHERE COALESCE(r.is_deleted, FALSE) = FALSE AND r.payment_status = ${status}
+        WHERE r.is_deleted IS NOT TRUE AND r.payment_status = ${status}
         ORDER BY r.created_at DESC LIMIT 100
       `;
     } else {
       rows = await sql`
         SELECT r.*, t.name as ticket_name FROM registrations r
         JOIN ticket_types t ON r.ticket_type_id = t.id
-        WHERE COALESCE(r.is_deleted, FALSE) = FALSE
+        WHERE r.is_deleted IS NOT TRUE
         ORDER BY r.created_at DESC LIMIT 100
       `;
     }

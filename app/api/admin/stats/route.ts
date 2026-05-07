@@ -13,7 +13,8 @@ export async function GET() {
         COUNT(CASE WHEN is_checked_in = true THEN 1 END) as checked_in,
         COALESCE(SUM(food_served), 0) as total_food_served,
         COALESCE(SUM(food_total), 0) as total_food_allocated
-      FROM registrations WHERE COALESCE(is_deleted, FALSE) = FALSE
+      FROM registrations
+      WHERE is_deleted IS NOT TRUE
     `;
 
     const byTicket = await sql`
@@ -21,27 +22,28 @@ export async function GET() {
         COUNT(CASE WHEN r.payment_status = 'confirmed' THEN 1 END) as confirmed,
         COALESCE(SUM(CASE WHEN r.payment_status = 'confirmed' THEN r.amount_paid ELSE 0 END), 0) as revenue
       FROM ticket_types t
-      LEFT JOIN registrations r ON r.ticket_type_id = t.id AND COALESCE(r.is_deleted, FALSE) = FALSE
+      LEFT JOIN registrations r ON r.ticket_type_id = t.id AND r.is_deleted IS NOT TRUE
       GROUP BY t.id, t.name ORDER BY t.price ASC
     `;
 
-    // Payment method breakdown (for pie chart)
     const byPaymentMethod = await sql`
       SELECT payment_method,
         COUNT(*) as count,
         COALESCE(SUM(CASE WHEN payment_status = 'confirmed' THEN amount_paid ELSE 0 END), 0) as revenue
       FROM registrations
-      WHERE COALESCE(is_deleted, FALSE) = FALSE AND payment_status = 'confirmed'
+      WHERE is_deleted IS NOT TRUE AND payment_status = 'confirmed'
       GROUP BY payment_method
       ORDER BY revenue DESC
     `;
 
     const recentRegs = await sql`
-      SELECT r.reg_id, r.full_name, r.phone, r.payment_status, r.amount_paid, 
-             t.name as ticket_name, r.created_at, r.payment_method
+      SELECT r.reg_id, r.full_name, r.phone, r.payment_status, r.amount_paid,
+             t.name as ticket_name, r.created_at, r.payment_method,
+             r.food_total, r.food_served, r.transaction_id, r.payment_number,
+             r.email, r.id
       FROM registrations r
       JOIN ticket_types t ON r.ticket_type_id = t.id
-      WHERE COALESCE(r.is_deleted, FALSE) = FALSE
+      WHERE r.is_deleted IS NOT TRUE
       ORDER BY r.created_at DESC LIMIT 10
     `;
 
