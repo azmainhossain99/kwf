@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
-interface ScheduleItem { time: string; title: string; description: string; }
+interface ScheduleItem { date: string; time: string; title: string; description: string; }
 interface EventData {
   title: string; date: string; time: string; venue: string; address: string;
   description: string; contact_phone: string; contact_email: string;
@@ -119,23 +119,42 @@ export default function EventPage() {
                 {/* Timeline line */}
                 <div style={{ position: 'absolute', left: '76px', top: '8px', bottom: '8px', width: '1px', background: 'linear-gradient(180deg, rgba(212,168,83,0.6) 0%, rgba(212,168,83,0.1) 100%)' }} />
 
-                {event.schedule.map((seg, idx) => (
-                  <div key={idx} style={{ display: 'flex', gap: '0', marginBottom: idx < event.schedule.length - 1 ? '32px' : '0', position: 'relative' }}>
-                    {/* Time column */}
-                    <div style={{ width: '72px', flexShrink: 0, paddingTop: '4px', textAlign: 'right', paddingRight: '0' }}>
-                      <span style={{ fontSize: '12px', color: 'var(--gold)', fontWeight: 700, whiteSpace: 'nowrap' }}>{seg.time}</span>
+                {/* Group by date */}
+              {(() => {
+                const grouped: Record<string, typeof event.schedule> = {};
+                event.schedule.forEach(seg => {
+                  const key = seg.date || 'Programme';
+                  if (!grouped[key]) grouped[key] = [];
+                  grouped[key].push(seg);
+                });
+                return Object.entries(grouped).map(([date, segs]) => (
+                  <div key={date} style={{ marginBottom: '36px' }}>
+                    {/* Date header */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                      <div style={{ background: 'rgba(212,168,83,0.15)', border: '1px solid rgba(212,168,83,0.3)', padding: '6px 16px', borderRadius: '99px' }}>
+                        <span style={{ fontSize: '13px', color: 'var(--gold)', fontWeight: 700 }}>📅 {date}</span>
+                      </div>
+                      <div style={{ flex: 1, height: '1px', background: 'rgba(212,168,83,0.15)' }} />
                     </div>
 
-                    {/* Dot */}
-                    <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--gold)', flexShrink: 0, margin: '5px 20px 0 5px', zIndex: 1, boxShadow: '0 0 10px rgba(212,168,83,0.7)' }} />
-
-                    {/* Content */}
-                    <div style={{ flex: 1, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', padding: '16px 20px', borderRadius: '8px' }}>
-                      <p style={{ fontFamily: "'Playfair Display', serif", fontSize: '18px', fontWeight: 700, color: 'white', marginBottom: seg.description ? '6px' : '0' }}>{seg.title}</p>
-                      {seg.description && <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.45)', lineHeight: 1.6 }}>{seg.description}</p>}
+                    <div style={{ position: 'relative' }}>
+                      <div style={{ position: 'absolute', left: '76px', top: '8px', bottom: '8px', width: '1px', background: 'linear-gradient(180deg, rgba(212,168,83,0.6) 0%, rgba(212,168,83,0.1) 100%)' }} />
+                      {segs.map((seg, idx) => (
+                        <div key={idx} style={{ display: 'flex', gap: '0', marginBottom: idx < segs.length - 1 ? '24px' : '0', position: 'relative' }}>
+                          <div style={{ width: '72px', flexShrink: 0, paddingTop: '4px', textAlign: 'right' }}>
+                            <span style={{ fontSize: '12px', color: 'var(--gold)', fontWeight: 700, whiteSpace: 'nowrap' }}>{seg.time}</span>
+                          </div>
+                          <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--gold)', flexShrink: 0, margin: '5px 20px 0 5px', zIndex: 1, boxShadow: '0 0 10px rgba(212,168,83,0.7)' }} />
+                          <div style={{ flex: 1, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', padding: '14px 18px', borderRadius: '8px' }}>
+                            <p style={{ fontFamily: "'Playfair Display', serif", fontSize: '17px', fontWeight: 700, color: 'white', marginBottom: seg.description ? '5px' : '0' }}>{seg.title}</p>
+                            {seg.description && <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.45)', lineHeight: 1.6 }}>{seg.description}</p>}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                ))}
+                ));
+              })()}
               </div>
             </section>
           )}

@@ -7,7 +7,7 @@ interface PaymentStat { payment_method:string; count:string; revenue:string; }
 interface Reg { id:number; reg_id:string; full_name:string; phone:string; email:string; payment_status:string; amount_paid:number; ticket_name:string; created_at:string; payment_method:string; transaction_id:string; payment_number:string; food_total:number; food_served:number; }
 interface AdminRequest { id:number; full_name:string; email:string; reason:string; status:string; created_at:string; }
 interface AdminUser { id:number; username:string; role:string; is_approved:boolean; created_at:string; }
-interface ScheduleItem { time: string; title: string; description: string; }
+interface ScheduleItem { date: string; time: string; title: string; description: string; }
 interface EventSettings { title:string; date:string; time:string; venue:string; address:string; description:string; bkash_number:string; nagad_number:string; contact_phone:string; contact_email:string; schedule: ScheduleItem[]; }
 
 type View = 'dashboard'|'registrations'|'requests'|'event'|'settings';
@@ -95,6 +95,13 @@ export default function AdminDashboard() {
   useEffect(() => { if (user) { fetchStats(); fetchRegs(); } }, [user]);
   useEffect(() => { if (view==='requests'&&user) { fetchRequests(); fetchAdminUsers(); } }, [view]);
   useEffect(() => { if (view==='registrations') fetchRegs(); }, [filterStatus, search]);
+
+  // Auto-refresh stats every 30s when on dashboard
+  useEffect(() => {
+    if (!user) return;
+    const interval = setInterval(() => { fetchStats(); }, 30000);
+    return () => clearInterval(interval);
+  }, [user]);
   useEffect(() => { if (view==='event') fetchEventSettings(); }, [view]);
 
   const fetchStats = async () => {
@@ -208,6 +215,9 @@ export default function AdminDashboard() {
             <a href="/admin/games" style={{display:'flex',alignItems:'center',gap:'10px',padding:'10px 12px',color:'rgba(255,255,255,0.4)',fontSize:'13px',textDecoration:'none',borderRadius:'6px',border:'1px solid transparent'}}>
               <span>🎮</span><span>Games Manager</span>
             </a>
+            <a href="/admin/money" style={{display:'flex',alignItems:'center',gap:'10px',padding:'10px 12px',color:'rgba(255,255,255,0.4)',fontSize:'13px',textDecoration:'none',borderRadius:'6px',border:'1px solid transparent'}}>
+              <span>💰</span><span>Money Flow</span>
+            </a>
             <a href="/scanner" target="_blank" style={{display:'flex',alignItems:'center',gap:'10px',padding:'10px 12px',color:'rgba(255,255,255,0.4)',fontSize:'13px',textDecoration:'none',borderRadius:'6px',border:'1px solid transparent'}}>
               <span>📷</span><span>Food Scanner</span>
             </a>
@@ -242,9 +252,14 @@ export default function AdminDashboard() {
         {/* DASHBOARD */}
         {view==='dashboard'&&(
           <div className="page-enter">
-            <div style={{marginBottom:'24px'}}>
-              <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:'26px',color:'var(--dark)',marginBottom:'2px'}}>Dashboard</h1>
-              <p style={{color:'var(--bark)',fontSize:'13px'}}>Welcome back, <strong>{user.username}</strong></p>
+            <div style={{marginBottom:'24px',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+              <div>
+                <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:'26px',color:'var(--dark)',marginBottom:'2px'}}>Dashboard</h1>
+                <p style={{color:'var(--bark)',fontSize:'13px'}}>Welcome back, <strong>{user.username}</strong></p>
+              </div>
+              <button onClick={()=>{fetchStats();fetchRegs();}} style={{background:'white',border:'1px solid rgba(196,75,43,0.15)',color:'var(--bark)',padding:'8px 16px',fontSize:'13px',cursor:'pointer',borderRadius:'6px',fontFamily:"'DM Sans',sans-serif",display:'flex',alignItems:'center',gap:'6px'}}>
+                ↻ Refresh
+              </button>
             </div>
 
             {/* Stat cards — clickable */}
@@ -428,7 +443,7 @@ export default function AdminDashboard() {
             <div style={{background:'white',border:'1px solid rgba(196,75,43,0.08)',borderRadius:'8px',padding:'22px',marginBottom:'16px',boxShadow:'0 1px 4px rgba(0,0,0,0.04)'}}>
               <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'16px'}}>
                 <p style={{fontFamily:"'Playfair Display',serif",fontSize:'16px',fontWeight:700,color:'var(--dark)'}}>Programme / Schedule</p>
-                <button onClick={()=>setEventSettings(s=>({...s,schedule:[...(s.schedule||[]),{time:'',title:'',description:''}]}))}
+                <button onClick={()=>setEventSettings(s=>({...s,schedule:[...(s.schedule||[]),{date:'',time:'',title:'',description:''}]}))}
                   style={{background:'var(--rust)',color:'white',border:'none',padding:'6px 14px',fontSize:'12px',cursor:'pointer',borderRadius:'4px',fontFamily:"'DM Sans',sans-serif",fontWeight:500}}>
                   + Add Segment
                 </button>
@@ -437,7 +452,11 @@ export default function AdminDashboard() {
                 <p style={{color:'var(--bark)',fontSize:'13px',fontStyle:'italic',textAlign:'center',padding:'16px 0'}}>No schedule segments yet. Click "+ Add Segment" to start.</p>
               )}
               {(eventSettings.schedule||[]).map((seg,idx)=>(
-                <div key={idx} style={{display:'grid',gridTemplateColumns:'100px 1fr 1fr auto',gap:'10px',marginBottom:'10px',alignItems:'flex-start'}}>
+                <div key={idx} style={{display:'grid',gridTemplateColumns:'110px 100px 1fr 1fr auto',gap:'10px',marginBottom:'10px',alignItems:'flex-start'}}>
+                  <div>
+                    {idx===0&&<label className="kwf-label">Date</label>}
+                    <input className="kwf-input" value={seg.date||''} onChange={e=>{ const s=[...(eventSettings.schedule||[])]; s[idx]={...s[idx],date:e.target.value}; setEventSettings(es=>({...es,schedule:s})); }} placeholder="Day 1 / Dec 20"/>
+                  </div>
                   <div>
                     {idx===0&&<label className="kwf-label">Time</label>}
                     <input className="kwf-input" value={seg.time} onChange={e=>{ const s=[...(eventSettings.schedule||[])]; s[idx]={...s[idx],time:e.target.value}; setEventSettings(es=>({...es,schedule:s})); }} placeholder="7:00 PM"/>
