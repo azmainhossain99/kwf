@@ -162,13 +162,25 @@ export default function GamesPage() {
 
   const markResult = async () => {
     if (!editResult) return;
-    await fetch('/api/games/participants', {
+    const res = await fetch('/api/games/participants', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ participant_id: editResult.p.id, result: editResult.p.result, prize_description: editResult.prize, prize_distributed: editResult.p.prize_distributed }),
+      body: JSON.stringify({ 
+        participant_id: editResult.p.id, 
+        result: editResult.p.result, 
+        prize_description: editResult.prize, 
+        prize_distributed: editResult.p.prize_distributed 
+      }),
     });
+    if (!res.ok) { const d = await res.json(); alert(d.error); return; }
     setEditResult(null);
-    if (selectedGame) fetchParticipants(selectedGame.id);
+    // Force refresh participants list
+    if (selectedGame) {
+      const r = await fetch(`/api/games/participants?game_id=${selectedGame.id}`);
+      const d = await r.json();
+      setParticipants(d.participants || []);
+    }
+    fetchGames(); // update winner_count on game cards
   };
 
   const resultColor = (result: string) => {
@@ -313,7 +325,8 @@ export default function GamesPage() {
                   <p style={{ fontSize: '13px', color: 'var(--bark)', marginBottom: '14px' }}>{scanHistory.registration?.reg_id} · {scanHistory.registration?.ticket_name} · {scanHistory.registration?.phone}</p>
 
                   <p style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--bark)', marginBottom: '10px' }}>
-                    Game History ({scanHistory.game_history?.length || 0} game{scanHistory.game_history?.length !== 1 ? 's' : ''} participated)
+                    Game History ({scanHistory.game_history?.length || 0} game{scanHistory.game_history?.length !== 1 ? 's' : ''} joined
+                    {scanHistory.recommended_max ? ` · Recommended max: ${scanHistory.recommended_max}` : ''})
                   </p>
 
                   {scanHistory.game_history?.length === 0 && (

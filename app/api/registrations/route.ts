@@ -4,7 +4,7 @@ import sql, { generateQrToken, generateRegId } from '@/lib/db';
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { ticket_type_id, full_name, phone, email, payment_method, payment_number, transaction_id, quantity } = body;
+    const { ticket_type_id, full_name, phone, email, payment_method, payment_number, transaction_id, quantity, received_by } = body;
 
     if (!ticket_type_id || !full_name || !phone || !payment_method) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -29,11 +29,12 @@ export async function POST(req: NextRequest) {
       INSERT INTO registrations (
         reg_id, ticket_type_id, full_name, phone, email,
         payment_method, payment_number, transaction_id,
-        amount_paid, qr_token, food_total, quantity
+        amount_paid, qr_token, food_total, quantity, received_by
       ) VALUES (
         ${reg_id}, ${ticket_type_id}, ${full_name}, ${phone}, ${email || null},
         ${payment_method}, ${payment_number || null}, ${transaction_id || null},
-        ${ticket.price}, ${qr_token}, ${ticket.food_qty}, ${quantity || 1}
+        ${ticket.price}, ${qr_token}, ${ticket.food_qty}, ${quantity || 1},
+        ${received_by || null}
       )
       RETURNING id, reg_id, qr_token
     `;

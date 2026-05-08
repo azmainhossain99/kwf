@@ -2,240 +2,278 @@
 import { useEffect, useRef, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 
-interface RegistrationData {
-  id: number;
-  reg_id: string;
-  full_name: string;
-  phone: string;
-  ticket_name: string;
-  payment_status: string;
-  food_total: number;
-  food_served: number;
+interface RegData {
+  id: number; reg_id: string; full_name: string; phone: string;
+  ticket_name: string; payment_status: string; food_total: number; food_served: number;
 }
 
-type ScanState = 'idle' | 'scanning' | 'result' | 'done';
+type State = 'idle' | 'scanning' | 'result' | 'done';
 
 function ScannerInner() {
   const searchParams = useSearchParams();
-  const [scanState, setScanState] = useState<ScanState>('idle');
-  const [reg, setReg] = useState<RegistrationData | null>(null);
+  const [state, setState] = useState<State>('idle');
+  const [reg, setReg] = useState<RegData | null>(null);
   const [error, setError] = useState('');
-  const [qtyToServe, setQtyToServe] = useState(1);
+  const [qty, setQty] = useState(1);
   const [serveResult, setServeResult] = useState<any>(null);
   const [loadingServe, setLoadingServe] = useState(false);
-  const [currentToken, setCurrentToken] = useState('');
+  const [token, setToken] = useState('');
   const scannerRef = useRef<any>(null);
 
   useEffect(() => {
-    const token = searchParams.get('token');
-    if (token) lookupToken(token);
+    const t = searchParams.get('token');
+    if (t) lookupToken(t);
   }, []);
 
   const startScanner = async () => {
-    setScanState('scanning');
-    setError('');
-    setReg(null);
-    setServeResult(null);
+    setState('scanning'); setError(''); setReg(null); setServeResult(null);
     try {
       const { Html5Qrcode } = await import('html5-qrcode');
       const qr = new Html5Qrcode('qr-reader');
       scannerRef.current = qr;
       await qr.start(
         { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 260, height: 260 } },
-        async (decodedText: string) => {
-          const parts = decodedText.split('/');
-          const token = parts[parts.length - 1];
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        async (text: string) => {
+          const parts = text.split('/');
+          const t = parts[parts.length - 1];
           await qr.stop().catch(() => {});
           scannerRef.current = null;
-          await lookupToken(token);
+          await lookupToken(t);
         },
         () => {}
       );
     } catch {
-      setError('Camera access denied. Please allow camera permissions and try again.');
-      setScanState('idle');
+      setError('Camera access denied. Allow camera and try again.');
+      setState('idle');
     }
   };
 
   const stopScanner = async () => {
-    if (scannerRef.current) {
-      await scannerRef.current.stop().catch(() => {});
-      scannerRef.current = null;
-    }
-    setScanState('idle');
+    if (scannerRef.current) { await scannerRef.current.stop().catch(() => {}); scannerRef.current = null; }
+    setState('idle');
   };
 
-  const lookupToken = async (token: string) => {
-    setCurrentToken(token);
-    setScanState('result');
-    const res = await fetch(`/api/scanner/${token}`);
+  const lookupToken = async (t: string) => {
+    setToken(t); setState('result');
+    const res = await fetch(`/api/scanner/${t}`);
     const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || 'Invalid QR code');
-      setScanState('idle');
-      return;
-    }
+    if (!res.ok) { setError(data.error || 'Invalid QR'); setState('idle'); return; }
     const r = data.registration;
     setReg(r);
-    setQtyToServe(Math.max(1, r.food_total - r.food_served));
+    setQty(Math.max(1, r.food_total - r.food_served));
   };
 
   const handleServe = async () => {
     if (!reg) return;
-    setLoadingServe(true);
-    setError('');
-    const res = await fetch(`/api/scanner/${currentToken}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ qty_to_serve: qtyToServe, served_by: 'food-station' }),
+    setLoadingServe(true); setError('');
+    const res = await fetch(`/api/scanner/${token}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ qty_to_serve: qty, served_by: 'food-station' }),
     });
     const data = await res.json();
     setLoadingServe(false);
     if (!res.ok) { setError(data.error); return; }
-    setServeResult(data);
-    setScanState('done');
+    setServeResult(data); setState('done');
   };
 
-  const reset = () => {
-    setScanState('idle');
-    setReg(null);
-    setError('');
-    setServeResult(null);
-    setCurrentToken('');
-  };
-
+  const reset = () => { setState('idle'); setReg(null); setError(''); setServeResult(null); setToken(''); };
   const remaining = reg ? reg.food_total - reg.food_served : 0;
-  const isFullyServed = reg ? reg.food_served >= reg.food_total : false;
-
-  const btn = (onClick: () => void, children: React.ReactNode, opts: any = {}) => (
-    <button onClick={onClick} style={{
-      padding: '15px', border: 'none', fontSize: '16px', cursor: 'pointer',
-      fontFamily: "'DM Sans', sans-serif", fontWeight: 500, borderRadius: '4px',
-      width: '100%', ...opts,
-    }}>{children}</button>
-  );
+  const fullyServed = reg ? reg.food_served >= reg.food_total : false;
 
   return (
     <main style={{
-      minHeight: '100vh', background: 'var(--dark)', color: 'white',
-      fontFamily: "'DM Sans', sans-serif", display: 'flex',
-      flexDirection: 'column', alignItems: 'center', padding: '32px 20px',
+      minHeight: '100vh', minHeight: '100dvh',
+      background: 'var(--dark)', color: 'white',
+      fontFamily: "'DM Sans', sans-serif",
+      display: 'flex', flexDirection: 'column',
     }}>
-      <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-        <p style={{ fontSize: '11px', letterSpacing: '0.2em', color: 'var(--gold)', textTransform: 'uppercase', marginBottom: '6px' }}>
-          Khaleque Winter Festival 2025
-        </p>
-        <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: '28px' }}>Food Scanner</h1>
+      {/* Header */}
+      <div style={{ padding: '20px 20px 0', textAlign: 'center' }}>
+        <p style={{ fontSize: '10px', letterSpacing: '0.2em', color: 'var(--gold)', textTransform: 'uppercase', marginBottom: '4px' }}>KWF 2025</p>
+        <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: '22px' }}>Food Scanner</h1>
       </div>
 
-      {scanState === 'idle' && (
-        <div style={{ textAlign: 'center', maxWidth: '320px', width: '100%' }}>
-          {error && <div style={{ background: '#7F1D1D', padding: '14px', marginBottom: '20px', borderRadius: '6px', fontSize: '14px', lineHeight: 1.5 }}>{error}</div>}
-          <div style={{ width: '160px', height: '160px', border: '2px solid rgba(212,168,83,0.3)', margin: '0 auto 32px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '64px' }}>📷</div>
-          {btn(startScanner, 'Tap to Scan QR', { background: 'var(--rust)', color: 'white' })}
-          <p style={{ marginTop: '14px', fontSize: '12px', color: 'rgba(255,255,255,0.3)' }}>Point camera at attendee's ticket QR code</p>
-        </div>
-      )}
+      {/* Content */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
 
-      {scanState === 'scanning' && (
-        <div style={{ width: '100%', maxWidth: '360px' }}>
-          <div id="qr-reader" style={{ width: '100%', borderRadius: '8px', overflow: 'hidden', marginBottom: '16px' }} />
-          {btn(stopScanner, 'Cancel', { background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.15)' })}
-        </div>
-      )}
-
-      {scanState === 'result' && (
-        <div style={{ width: '100%', maxWidth: '360px' }}>
-          {!reg ? (
-            <p style={{ textAlign: 'center', color: 'rgba(255,255,255,0.4)', padding: '40px' }}>Loading...</p>
-          ) : (
-            <>
-              <div style={{
-                padding: '14px', marginBottom: '20px', borderRadius: '6px',
-                textAlign: 'center', fontSize: '15px', fontWeight: 600,
-                background: reg.payment_status !== 'confirmed' ? '#7F1D1D' : isFullyServed ? '#064E3B' : '#14532D',
-              }}>
-                {reg.payment_status !== 'confirmed' && '⛔ Payment NOT Confirmed — Do Not Serve'}
-                {reg.payment_status === 'confirmed' && isFullyServed && '✅ All Food Already Served'}
-                {reg.payment_status === 'confirmed' && !isFullyServed && '✅ Valid — Ready to Serve'}
+        {/* IDLE */}
+        {state === 'idle' && (
+          <div style={{ width: '100%', maxWidth: '340px', textAlign: 'center' }}>
+            {error && (
+              <div style={{ background: '#7F1D1D', padding: '12px 16px', borderRadius: '8px', marginBottom: '20px', fontSize: '14px', lineHeight: 1.5 }}>
+                {error}
               </div>
+            )}
+            <div style={{ fontSize: '80px', marginBottom: '24px', lineHeight: 1 }}>📷</div>
+            <button onClick={startScanner} style={{
+              width: '100%', padding: '18px', background: 'var(--rust)', color: 'white',
+              border: 'none', fontSize: '17px', fontWeight: 600, cursor: 'pointer',
+              borderRadius: '12px', fontFamily: "'DM Sans', sans-serif", letterSpacing: '0.02em',
+              boxShadow: '0 4px 20px rgba(196,75,43,0.4)',
+            }}>
+              Tap to Scan QR
+            </button>
+            <p style={{ marginTop: '12px', fontSize: '12px', color: 'rgba(255,255,255,0.3)' }}>
+              Point camera at attendee's ticket QR
+            </p>
+          </div>
+        )}
 
-              <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', padding: '20px', marginBottom: '16px', borderRadius: '6px' }}>
-                <p style={{ fontFamily: "'Playfair Display', serif", fontSize: '22px', fontWeight: 700, marginBottom: '4px' }}>{reg.full_name}</p>
-                <p style={{ color: 'rgba(255,255,255,0.35)', fontSize: '13px', marginBottom: '12px' }}>{reg.reg_id} · {reg.phone}</p>
-                <p style={{ color: 'var(--gold)', fontSize: '14px', marginBottom: '16px' }}>{reg.ticket_name}</p>
-                <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Portions</p>
-                <div style={{ display: 'flex', gap: '8px', marginBottom: '6px' }}>
-                  {Array.from({ length: reg.food_total }).map((_, i) => (
-                    <div key={i} style={{
-                      flex: 1, height: '44px',
-                      background: i < reg.food_served ? '#065F46' : 'rgba(255,255,255,0.07)',
-                      border: i < reg.food_served ? '1px solid #047857' : '1px solid rgba(255,255,255,0.1)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: '18px', borderRadius: '4px',
-                    }}>
-                      {i < reg.food_served ? '✓' : '🍽'}
-                    </div>
-                  ))}
+        {/* SCANNING */}
+        {state === 'scanning' && (
+          <div style={{ width: '100%', maxWidth: '360px' }}>
+            <div id="qr-reader" style={{ width: '100%', borderRadius: '12px', overflow: 'hidden', marginBottom: '14px' }} />
+            <button onClick={stopScanner} style={{
+              width: '100%', padding: '14px', background: 'rgba(255,255,255,0.08)',
+              color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.15)',
+              fontSize: '15px', cursor: 'pointer', borderRadius: '10px',
+            }}>
+              Cancel
+            </button>
+          </div>
+        )}
+
+        {/* RESULT */}
+        {state === 'result' && (
+          <div style={{ width: '100%', maxWidth: '360px' }}>
+            {!reg ? (
+              <div style={{ textAlign: 'center', padding: '40px', color: 'rgba(255,255,255,0.4)' }}>
+                <div style={{ fontSize: '32px', marginBottom: '12px', animation: 'spin 1s linear infinite' }}>⟳</div>
+                Loading ticket...
+              </div>
+            ) : (
+              <>
+                {/* Status bar */}
+                <div style={{
+                  padding: '14px 18px', borderRadius: '10px', marginBottom: '16px', textAlign: 'center',
+                  background: reg.payment_status !== 'confirmed' ? '#7F1D1D'
+                    : fullyServed ? '#064E3B' : '#14532D',
+                  fontSize: '15px', fontWeight: 600,
+                }}>
+                  {reg.payment_status !== 'confirmed' && '⛔ Payment NOT Confirmed'}
+                  {reg.payment_status === 'confirmed' && fullyServed && '✅ All Food Served'}
+                  {reg.payment_status === 'confirmed' && !fullyServed && '✅ Valid — Ready to Serve'}
                 </div>
-                <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.35)' }}>{reg.food_served} served · {remaining} remaining</p>
-              </div>
 
-              {reg.payment_status === 'confirmed' && !isFullyServed && (
-                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', padding: '20px', marginBottom: '16px', borderRadius: '6px' }}>
-                  <p style={{ fontSize: '14px', marginBottom: '16px', color: 'rgba(255,255,255,0.7)' }}>How many to give now?</p>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '20px', marginBottom: '16px' }}>
-                    {['−', '+'].map((sym, idx) => (
-                      <button key={sym} onClick={() => setQtyToServe(idx === 0 ? Math.max(1, qtyToServe - 1) : Math.min(remaining, qtyToServe + 1))}
-                        style={{ width: '52px', height: '52px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', color: 'white', fontSize: '24px', cursor: 'pointer', borderRadius: '6px' }}>
-                        {sym}
-                      </button>
+                {/* Ticket info card */}
+                <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', padding: '18px', marginBottom: '14px' }}>
+                  <p style={{ fontFamily: "'Playfair Display', serif", fontSize: '22px', fontWeight: 700, marginBottom: '3px' }}>{reg.full_name}</p>
+                  <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px', marginBottom: '12px' }}>{reg.reg_id} · {reg.phone}</p>
+                  <p style={{ color: 'var(--gold)', fontSize: '13px', marginBottom: '14px' }}>{reg.ticket_name}</p>
+
+                  {/* Food grid */}
+                  <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '8px' }}>Portions</p>
+                  <div style={{ display: 'flex', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                    {Array.from({ length: reg.food_total }).map((_, i) => (
+                      <div key={i} style={{
+                        width: '48px', height: '48px',
+                        background: i < reg.food_served ? '#065F46' : 'rgba(255,255,255,0.07)',
+                        border: i < reg.food_served ? '1px solid #047857' : '1px solid rgba(255,255,255,0.12)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: '20px', borderRadius: '8px',
+                      }}>
+                        {i < reg.food_served ? '✓' : '🍽'}
+                      </div>
                     ))}
                   </div>
-                  <p style={{ textAlign: 'center', fontFamily: "'Playfair Display', serif", fontSize: '52px', fontWeight: 700, margin: '-8px 0 8px' }}>{qtyToServe}</p>
-                  <p style={{ textAlign: 'center', fontSize: '12px', color: 'rgba(255,255,255,0.35)', marginBottom: '16px' }}>{remaining} total remaining</p>
-                  {error && <p style={{ color: '#F87171', fontSize: '13px', marginBottom: '12px', textAlign: 'center' }}>{error}</p>}
-                  {btn(handleServe, loadingServe ? 'Saving...' : `Serve ${qtyToServe} Portion${qtyToServe > 1 ? 's' : ''} ✓`, {
-                    background: loadingServe ? '#7F1D1D' : 'var(--rust)', color: 'white',
-                  })}
+                  <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.35)' }}>
+                    {reg.food_served} served · {remaining} remaining
+                  </p>
                 </div>
-              )}
 
-              {btn(reset, '← Scan Another', { background: 'transparent', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.35)' })}
-            </>
-          )}
-        </div>
-      )}
+                {/* Serve control */}
+                {reg.payment_status === 'confirmed' && !fullyServed && (
+                  <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', padding: '18px', marginBottom: '12px' }}>
+                    <p style={{ fontSize: '14px', color: 'rgba(255,255,255,0.7)', marginBottom: '16px', textAlign: 'center' }}>
+                      How many to give now?
+                    </p>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '20px', marginBottom: '16px' }}>
+                      <button onClick={() => setQty(Math.max(1, qty - 1))} style={{
+                        width: '52px', height: '52px', background: 'rgba(255,255,255,0.1)',
+                        border: '1px solid rgba(255,255,255,0.2)', color: 'white', fontSize: '24px',
+                        cursor: 'pointer', borderRadius: '10px',
+                      }}>−</button>
+                      <span style={{ fontFamily: "'Playfair Display', serif", fontSize: '52px', fontWeight: 700, minWidth: '52px', textAlign: 'center' }}>
+                        {qty}
+                      </span>
+                      <button onClick={() => setQty(Math.min(remaining, qty + 1))} style={{
+                        width: '52px', height: '52px', background: 'rgba(255,255,255,0.1)',
+                        border: '1px solid rgba(255,255,255,0.2)', color: 'white', fontSize: '24px',
+                        cursor: 'pointer', borderRadius: '10px',
+                      }}>+</button>
+                    </div>
+                    <p style={{ textAlign: 'center', fontSize: '12px', color: 'rgba(255,255,255,0.3)', marginBottom: '14px' }}>
+                      {remaining} remaining
+                    </p>
+                    {error && <p style={{ color: '#F87171', fontSize: '13px', textAlign: 'center', marginBottom: '10px' }}>{error}</p>}
+                    <button onClick={handleServe} disabled={loadingServe} style={{
+                      width: '100%', padding: '16px', background: loadingServe ? 'rgba(196,75,43,0.5)' : 'var(--rust)',
+                      color: 'white', border: 'none', fontSize: '16px', fontWeight: 600,
+                      cursor: 'pointer', borderRadius: '10px', fontFamily: "'DM Sans', sans-serif",
+                    }}>
+                      {loadingServe ? 'Saving...' : `Serve ${qty} Portion${qty > 1 ? 's' : ''} ✓`}
+                    </button>
+                  </div>
+                )}
 
-      {scanState === 'done' && serveResult && reg && (
-        <div style={{ width: '100%', maxWidth: '360px', textAlign: 'center' }}>
-          <div style={{ fontSize: '72px', marginBottom: '12px' }}>🍽</div>
-          <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '32px', color: 'var(--gold)', marginBottom: '6px' }}>Served!</h2>
-          <p style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '24px' }}>{reg.full_name}</p>
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginBottom: '24px' }}>
-            {Array.from({ length: serveResult.food_total }).map((_, i) => (
-              <div key={i} style={{
-                width: '52px', height: '52px',
-                background: i < serveResult.food_served ? '#065F46' : 'rgba(255,255,255,0.07)',
-                border: i < serveResult.food_served ? '1px solid #047857' : '1px solid rgba(255,255,255,0.1)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px', borderRadius: '6px',
-              }}>
-                {i < serveResult.food_served ? '✓' : '🍽'}
-              </div>
-            ))}
+                <button onClick={reset} style={{
+                  width: '100%', padding: '13px', background: 'transparent',
+                  border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.35)',
+                  cursor: 'pointer', borderRadius: '10px', fontSize: '14px',
+                }}>
+                  ← Scan Another
+                </button>
+              </>
+            )}
           </div>
-          <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', padding: '16px', marginBottom: '20px', borderRadius: '6px' }}>
-            <p style={{ marginBottom: '6px' }}>Given now: <strong style={{ color: 'var(--gold)', fontSize: '20px' }}>{serveResult.served_now}</strong></p>
-            <p style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '8px' }}>Total: {serveResult.food_served} / {serveResult.food_total}</p>
-            {serveResult.remaining > 0
-              ? <p style={{ fontSize: '13px', color: '#FCD34D' }}>⚠ {serveResult.remaining} portion{serveResult.remaining > 1 ? 's' : ''} still to collect</p>
-              : <p style={{ fontSize: '13px', color: '#6EE7B7' }}>✓ All portions fully served</p>
-            }
+        )}
+
+        {/* DONE */}
+        {state === 'done' && serveResult && reg && (
+          <div style={{ width: '100%', maxWidth: '340px', textAlign: 'center' }}>
+            <div style={{ fontSize: '72px', marginBottom: '12px' }}>🍽</div>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '32px', color: 'var(--gold)', marginBottom: '6px' }}>
+              Served!
+            </h2>
+            <p style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '24px', fontSize: '15px' }}>{reg.full_name}</p>
+
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginBottom: '24px', flexWrap: 'wrap' }}>
+              {Array.from({ length: serveResult.food_total }).map((_, i) => (
+                <div key={i} style={{
+                  width: '52px', height: '52px',
+                  background: i < serveResult.food_served ? '#065F46' : 'rgba(255,255,255,0.07)',
+                  border: i < serveResult.food_served ? '1px solid #047857' : '1px solid rgba(255,255,255,0.1)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px', borderRadius: '8px',
+                }}>
+                  {i < serveResult.food_served ? '✓' : '🍽'}
+                </div>
+              ))}
+            </div>
+
+            <div style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', padding: '16px', borderRadius: '12px', marginBottom: '20px' }}>
+              <p style={{ marginBottom: '6px', fontSize: '16px' }}>
+                Given now: <strong style={{ color: 'var(--gold)', fontSize: '20px' }}>{serveResult.served_now}</strong>
+              </p>
+              <p style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '8px' }}>
+                Total: {serveResult.food_served} / {serveResult.food_total}
+              </p>
+              {serveResult.remaining > 0
+                ? <p style={{ fontSize: '13px', color: '#FCD34D' }}>⚠ {serveResult.remaining} portion{serveResult.remaining > 1 ? 's' : ''} still to collect</p>
+                : <p style={{ fontSize: '13px', color: '#6EE7B7' }}>✓ All portions served</p>
+              }
+            </div>
+
+            <button onClick={reset} style={{
+              width: '100%', padding: '18px', background: 'var(--rust)', color: 'white',
+              border: 'none', fontSize: '17px', fontWeight: 600, cursor: 'pointer',
+              borderRadius: '12px', fontFamily: "'DM Sans', sans-serif",
+            }}>
+              Scan Next →
+            </button>
           </div>
-          {btn(reset, 'Scan Next →', { background: 'var(--rust)', color: 'white' })}
-        </div>
-      )}
+        )}
+      </div>
     </main>
   );
 }
@@ -243,7 +281,7 @@ function ScannerInner() {
 export default function ScannerPage() {
   return (
     <Suspense fallback={
-      <div style={{ minHeight: '100vh', background: 'var(--dark)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontFamily: "'DM Sans', sans-serif" }}>
+      <div style={{ minHeight: '100vh', background: 'var(--dark)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontFamily: "'DM Sans', sans-serif", fontSize: '16px' }}>
         Loading Scanner...
       </div>
     }>

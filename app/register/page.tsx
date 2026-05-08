@@ -26,7 +26,7 @@ export default function RegisterPage() {
 
   const [form, setForm] = useState({
     full_name: '', phone: '', email: '',
-    payment_method: 'bkash', payment_number: '', transaction_id: '',
+    payment_method: 'bkash', payment_number: '', transaction_id: '', received_by: '',
   });
 
   useEffect(() => {
@@ -279,12 +279,16 @@ export default function RegisterPage() {
                 <label className="kwf-label">Transaction ID *</label>
                 <input className="kwf-input" name="transaction_id" value={form.transaction_id} onChange={handleChange} placeholder="e.g. 8N4A5T3X2Q" />
               </div>
+              <div>
+                <label className="kwf-label">Received By * <span style={{ fontSize: '11px', fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(Staff name who collected your payment)</span></label>
+                <input className="kwf-input" name="received_by" value={form.received_by} onChange={handleChange} placeholder="Name of staff / counter who took your money" />
+              </div>
             </div>
 
             <div style={{ display: 'flex', gap: '12px', marginTop: '28px' }}>
               <button className="btn-secondary" onClick={() => setStep('details')}>← Back</button>
               <button className="btn-primary" style={{ flex: 1 }} onClick={handleSubmit}
-                disabled={loading || !form.payment_number || !form.transaction_id}>
+                disabled={loading || !form.payment_number || !form.received_by}>
                 {loading ? 'Submitting...' : `Submit ${totalTickets} Registration${totalTickets > 1 ? 's' : ''} →`}
               </button>
             </div>

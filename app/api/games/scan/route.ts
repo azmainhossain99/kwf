@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import sql from '@/lib/db';
 
-// GET — look up ticket game history without registering (for admin review)
+// GET — look up ticket + game history for admin review (no registration yet)
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const qr_token = searchParams.get('qr_token');
@@ -16,7 +16,6 @@ export async function GET(req: NextRequest) {
     `;
     if (!reg) return NextResponse.json({ error: 'Invalid QR code' }, { status: 404 });
 
-    // Get all games this registration has joined
     const gameHistory = await sql`
       SELECT gp.id as participant_id, gp.result, gp.scanned_at, gp.prize_description,
              g.id as game_id, g.name as game_name, g.status as game_status
@@ -26,19 +25,26 @@ export async function GET(req: NextRequest) {
       ORDER BY gp.scanned_at DESC
     `;
 
-    return NextResponse.json({ registration: reg, game_history: gameHistory });
+    // Get recommended max_games for this ticket type (info only, not enforced)
+    const [accessConfig] = await sql`
+      SELECT max_games FROM ticket_game_access WHERE ticket_type_id = ${reg.ticket_type_id}
+    `;
+
+    return NextResponse.json({ 
+      registration: reg, 
+      game_history: gameHistory,
+      recommended_max: accessConfig?.max_games || null,
+    });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
 
-// POST — confirm and register into game (admin decision after reviewing history)
+// POST — admin confirms registration into game
 export async function POST(req: NextRequest) {
   try {
     const { qr_token, game_id, action } = await req.json();
-    if (!qr_token || !game_id) return NextResponse.json({ error: 'Missing qr_token or game_id' }, { status: 400 });
-
-    // If action is 'reject', just return success (admin chose to not register)
+    if (!qr_token || !game_id) return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
     if (action === 'reject') return NextResponse.json({ rejected: true });
 
     const [reg] = await sql`
@@ -47,13 +53,12 @@ export async function POST(req: NextRequest) {
       WHERE r.qr_token = ${qr_token}
     `;
     if (!reg) return NextResponse.json({ error: 'Invalid QR code' }, { status: 404 });
-    if (reg.payment_status !== 'confirmed') return NextResponse.json({ error: 'Ticket payment not confirmed' }, { status: 400 });
+    if (reg.payment_status !== 'confirmed') return NextResponse.json({ error: 'Payment not confirmed' }, { status: 400 });
 
     const [game] = await sql`SELECT * FROM games WHERE id = ${game_id}`;
     if (!game) return NextResponse.json({ error: 'Game not found' }, { status: 404 });
     if (game.status === 'completed') return NextResponse.json({ error: 'This game has already ended' }, { status: 400 });
 
-    // Check not already in this specific game
     const [existing] = await sql`
       SELECT * FROM game_participants WHERE game_id = ${game_id} AND registration_id = ${reg.id}
     `;
@@ -65,7 +70,6 @@ export async function POST(req: NextRequest) {
       RETURNING *
     `;
 
-    // Get updated game history count
     const [{ count: gamesJoined }] = await sql`
       SELECT COUNT(*) as count FROM game_participants WHERE registration_id = ${reg.id}
     `;

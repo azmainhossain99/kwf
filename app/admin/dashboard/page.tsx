@@ -104,9 +104,11 @@ export default function AdminDashboard() {
   }, [user]);
   useEffect(() => { if (view==='event') fetchEventSettings(); }, [view]);
 
+  const [recentRegs, setRecentRegs] = useState<Reg[]>([]);
+
   const fetchStats = async () => {
     const r = await fetch('/api/admin/stats'); const d = await r.json();
-    setStats(d.totals); setPaymentStats(d.byPaymentMethod||[]); setRegs(d.recentRegs||[]);
+    setStats(d.totals); setPaymentStats(d.byPaymentMethod||[]); setRecentRegs(d.recentRegs||[]);
   };
   const fetchRegs = async () => {
     const p = new URLSearchParams();
@@ -115,21 +117,35 @@ export default function AdminDashboard() {
     const r = await fetch('/api/registrations?'+p); const d = await r.json(); setRegs(d.registrations||[]);
   };
   const fetchRequests = async () => { const r = await fetch('/api/admin/requests'); const d = await r.json(); setRequests(d.requests||[]); };
-  const fetchAdminUsers = async () => { try { const r = await fetch('/api/admin/users'); const d = await r.json(); setAdminUsers(d.users||[]); } catch {} };
+  const fetchAdminUsers = async () => { 
+    const r = await fetch('/api/admin/users'); 
+    const d = await r.json(); 
+    setAdminUsers(d.users || []); 
+  };
   const fetchEventSettings = async () => {
     try { const r = await fetch('/api/admin/event'); const d = await r.json(); if (d.settings) setEventSettings(d.settings); } catch {}
   };
 
   const handleConfirm = async (id:number) => {
     setLoadingId(id);
+    // Optimistic update — change status immediately in UI
+    setRecentRegs(prev => prev.map(r => r.id === id ? {...r, payment_status:'confirmed'} : r));
+    setRegs(prev => prev.map(r => r.id === id ? {...r, payment_status:'confirmed'} : r));
     await fetch(`/api/registrations/${id}`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'confirm',confirmed_by:user?.username})});
-    setLoadingId(null); fetchRegs(); fetchStats();
+    setLoadingId(null);
+    // Then re-fetch real data
+    await fetchStats();
+    if (view === 'registrations') await fetchRegs();
   };
   const handleReject = async (id:number) => {
     if (!confirm('Reject this registration?')) return;
     setLoadingId(id);
+    setRecentRegs(prev => prev.map(r => r.id === id ? {...r, payment_status:'rejected'} : r));
+    setRegs(prev => prev.map(r => r.id === id ? {...r, payment_status:'rejected'} : r));
     await fetch(`/api/registrations/${id}`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reject'})});
-    setLoadingId(null); fetchRegs(); fetchStats();
+    setLoadingId(null);
+    await fetchStats();
+    if (view === 'registrations') await fetchRegs();
   };
   const handleApproveRequest = async () => {
     if (!approveForm) return;
@@ -312,7 +328,7 @@ export default function AdminDashboard() {
                 <h2 style={{fontFamily:"'Playfair Display',serif",fontSize:'17px',color:'var(--dark)'}}>Recent Registrations</h2>
                 <button onClick={()=>setView('registrations')} style={{fontSize:'12px',color:'var(--rust)',background:'none',border:'none',cursor:'pointer',fontFamily:"'DM Sans',sans-serif"}}>View all →</button>
               </div>
-              <RegTable regs={regs.slice(0,8)} loadingId={loadingId} expanded={expanded} setExpanded={setExpanded} onConfirm={handleConfirm} onReject={handleReject} foodBadge={foodBadge} />
+              <RegTable regs={recentRegs.slice(0,8)} loadingId={loadingId} expanded={expanded} setExpanded={setExpanded} onConfirm={handleConfirm} onReject={handleReject} foodBadge={foodBadge} />
             </div>
           </div>
         )}
