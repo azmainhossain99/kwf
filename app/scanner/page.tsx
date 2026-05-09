@@ -83,7 +83,7 @@ function ScannerInner() {
 
   return (
     <main style={{
-      minHeight: '100vh', minHeight: '100dvh',
+      minHeight: '100dvh',
       background: 'var(--dark)', color: 'white',
       fontFamily: "'DM Sans', sans-serif",
       display: 'flex', flexDirection: 'column',
