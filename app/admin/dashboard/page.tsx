@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 interface Stats { total_registrations:string; confirmed:string; pending:string; rejected:string; total_revenue:string; checked_in:string; total_food_served:string; total_food_allocated:string; }
 interface PaymentStat { payment_method:string; count:string; revenue:string; }
 interface Reg { id:number; reg_id:string; full_name:string; phone:string; email:string; payment_status:string; amount_paid:number; ticket_name:string; created_at:string; payment_method:string; transaction_id:string; payment_number:string; food_total:number; food_served:number; }
-interface AdminRequest { id:number; full_name:string; email:string; reason:string; status:string; created_at:string; }
+interface AdminRequest { id:number; full_name:string; email:string; reason:string; status:string; created_at:string; username:string; }
 interface AdminUser { id:number; username:string; role:string; is_approved:boolean; created_at:string; }
 interface ScheduleItem { date: string; time: string; title: string; description: string; }
 interface EventSettings { title:string; date:string; time:string; venue:string; address:string; description:string; bkash_number:string; nagad_number:string; contact_phone:string; contact_email:string; schedule: ScheduleItem[]; }
@@ -105,16 +105,52 @@ export default function AdminDashboard() {
   useEffect(() => { if (view==='event') fetchEventSettings(); }, [view]);
 
   const [recentRegs, setRecentRegs] = useState<Reg[]>([]);
+  const [allRegsForStats, setAllRegsForStats] = useState<Reg[]>([]);
+
+  // Compute stats directly from the full regs list - always in sync
+  const computedStats = {
+    total: allRegsForStats.length,
+    confirmed: allRegsForStats.filter(r => r.payment_status === 'confirmed').length,
+    pending: allRegsForStats.filter(r => r.payment_status === 'pending').length,
+    rejected: allRegsForStats.filter(r => r.payment_status === 'rejected').length,
+    revenue: allRegsForStats.filter(r => r.payment_status === 'confirmed').reduce((s, r) => s + (r.amount_paid || 0), 0),
+    food_served: allRegsForStats.reduce((s, r) => s + (r.food_served || 0), 0),
+    food_total: allRegsForStats.reduce((s, r) => s + (r.food_total || 0), 0),
+  };
+
+  // Compute payment breakdown from same source
+  const computedPaymentStats = (() => {
+    const methods: Record<string, { count: number; revenue: number }> = {};
+    allRegsForStats.filter(r => r.payment_status === 'confirmed').forEach(r => {
+      const m = r.payment_method || 'other';
+      if (!methods[m]) methods[m] = { count: 0, revenue: 0 };
+      methods[m].count++;
+      methods[m].revenue += r.amount_paid || 0;
+    });
+    return Object.entries(methods).map(([payment_method, v]) => ({
+      payment_method, count: String(v.count), revenue: String(v.revenue),
+    }));
+  })();
 
   const fetchStats = async () => {
-    const r = await fetch('/api/admin/stats'); const d = await r.json();
-    setStats(d.totals); setPaymentStats(d.byPaymentMethod||[]); setRecentRegs(d.recentRegs||[]);
+    // Fetch ALL registrations for accurate stats computation
+    const r = await fetch('/api/registrations');
+    const d = await r.json();
+    const allRegs = d.registrations || [];
+    setAllRegsForStats(allRegs);
+    setRecentRegs(allRegs.slice(0, 10));
+    // Also fetch payment stats for pie chart
+    const r2 = await fetch('/api/admin/stats');
+    const d2 = await r2.json();
+    setPaymentStats(d2.byPaymentMethod || []);
   };
   const fetchRegs = async () => {
     const p = new URLSearchParams();
-    if (filterStatus!=='all') p.set('status', filterStatus);
+    if (filterStatus !== 'all') p.set('status', filterStatus);
     if (search) p.set('search', search);
-    const r = await fetch('/api/registrations?'+p); const d = await r.json(); setRegs(d.registrations||[]);
+    const r = await fetch('/api/registrations?' + p);
+    const d = await r.json();
+    setRegs(d.registrations || []);
   };
   const fetchRequests = async () => { const r = await fetch('/api/admin/requests'); const d = await r.json(); setRequests(d.requests||[]); };
   const fetchAdminUsers = async () => { 
@@ -128,24 +164,28 @@ export default function AdminDashboard() {
 
   const handleConfirm = async (id:number) => {
     setLoadingId(id);
-    // Optimistic update — change status immediately in UI
-    setRecentRegs(prev => prev.map(r => r.id === id ? {...r, payment_status:'confirmed'} : r));
-    setRegs(prev => prev.map(r => r.id === id ? {...r, payment_status:'confirmed'} : r));
+    // Optimistic update everywhere instantly
+    const update = (r: Reg) => r.id === id ? {...r, payment_status:'confirmed'} : r;
+    setRecentRegs(prev => prev.map(update));
+    setRegs(prev => prev.map(update));
+    setAllRegsForStats(prev => prev.map(update));
     await fetch(`/api/registrations/${id}`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'confirm',confirmed_by:user?.username})});
     setLoadingId(null);
-    // Then re-fetch real data
-    await fetchStats();
-    if (view === 'registrations') await fetchRegs();
+    // Re-fetch to ensure accuracy
+    fetchStats();
+    if (view === 'registrations') fetchRegs();
   };
   const handleReject = async (id:number) => {
     if (!confirm('Reject this registration?')) return;
     setLoadingId(id);
-    setRecentRegs(prev => prev.map(r => r.id === id ? {...r, payment_status:'rejected'} : r));
-    setRegs(prev => prev.map(r => r.id === id ? {...r, payment_status:'rejected'} : r));
+    const update = (r: Reg) => r.id === id ? {...r, payment_status:'rejected'} : r;
+    setRecentRegs(prev => prev.map(update));
+    setRegs(prev => prev.map(update));
+    setAllRegsForStats(prev => prev.map(update));
     await fetch(`/api/registrations/${id}`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reject'})});
     setLoadingId(null);
-    await fetchStats();
-    if (view === 'registrations') await fetchRegs();
+    fetchStats();
+    if (view === 'registrations') fetchRegs();
   };
   const handleApproveRequest = async () => {
     if (!approveForm) return;
@@ -202,14 +242,14 @@ export default function AdminDashboard() {
     {key:'settings',label:'Settings',icon:'⚙️'},
   ];
 
-  const statCards = stats ? [
-    {label:'Total Registrations',value:stats.total_registrations,icon:'🎫',color:'var(--rust)',bg:'rgba(196,75,43,0.08)',filter:'all'},
-    {label:'Confirmed',value:stats.confirmed,icon:'✅',color:'#065F46',bg:'rgba(6,95,70,0.08)',filter:'confirmed'},
-    {label:'Pending',value:stats.pending,icon:'⏳',color:'#92400E',bg:'rgba(146,64,14,0.08)',filter:'pending'},
-    {label:'Rejected',value:stats.rejected,icon:'❌',color:'#991B1B',bg:'rgba(153,27,27,0.08)',filter:'rejected'},
-    {label:'Total Revenue',value:`৳${parseInt(stats.total_revenue).toLocaleString()}`,icon:'💰',color:'var(--rust)',bg:'rgba(196,75,43,0.06)',filter:null},
-    {label:'Food Served',value:`${stats.total_food_served}/${stats.total_food_allocated}`,icon:'🍽',color:'var(--bark)',bg:'rgba(107,66,38,0.08)',filter:null},
-  ] : [];
+  const statCards = [
+    {label:'Total Registrations',value:String(computedStats.total),icon:'🎫',color:'var(--rust)',bg:'rgba(196,75,43,0.08)',filter:'all'},
+    {label:'Confirmed',value:String(computedStats.confirmed),icon:'✅',color:'#065F46',bg:'rgba(6,95,70,0.08)',filter:'confirmed'},
+    {label:'Pending',value:String(computedStats.pending),icon:'⏳',color:'#92400E',bg:'rgba(146,64,14,0.08)',filter:'pending'},
+    {label:'Rejected',value:String(computedStats.rejected),icon:'❌',color:'#991B1B',bg:'rgba(153,27,27,0.08)',filter:'rejected'},
+    {label:'Total Revenue',value:`৳${computedStats.revenue.toLocaleString()}`,icon:'💰',color:'var(--rust)',bg:'rgba(196,75,43,0.06)',filter:null},
+    {label:'Food Served',value:`${computedStats.food_served}/${computedStats.food_total}`,icon:'🍽',color:'var(--bark)',bg:'rgba(107,66,38,0.08)',filter:null},
+  ];
 
   return (
     <div style={{display:'flex',minHeight:'100vh',fontFamily:"'DM Sans',sans-serif",background:'#F4EFE6'}}>
@@ -300,7 +340,7 @@ export default function AdminDashboard() {
               {/* Payment pie chart */}
               <div style={{background:'white',border:'1px solid rgba(196,75,43,0.08)',borderRadius:'8px',padding:'20px',boxShadow:'0 1px 4px rgba(0,0,0,0.04)'}}>
                 <p style={{fontFamily:"'Playfair Display',serif",fontSize:'16px',color:'var(--dark)',marginBottom:'16px',fontWeight:700}}>Revenue by Payment Method</p>
-                <PieChart data={paymentStats} />
+                <PieChart data={computedPaymentStats} />
               </div>
 
               {/* Quick stats */}
@@ -308,7 +348,7 @@ export default function AdminDashboard() {
                 <p style={{fontFamily:"'Playfair Display',serif",fontSize:'16px',color:'var(--dark)',marginBottom:'16px',fontWeight:700}}>Quick Actions</p>
                 <div style={{display:'flex',flexDirection:'column',gap:'10px'}}>
                   <button onClick={()=>navigateToFiltered('pending')} style={{padding:'11px 14px',background:'rgba(146,64,14,0.06)',border:'1px solid rgba(146,64,14,0.15)',color:'#92400E',borderRadius:'6px',cursor:'pointer',textAlign:'left',fontSize:'13px',fontFamily:"'DM Sans',sans-serif",fontWeight:500}}>
-                    ⏳ Review {stats?.pending||0} Pending Payment{parseInt(stats?.pending||'0')!==1?'s':''}
+                    ⏳ Review {computedStats.pending} Pending Payment{computedStats.pending !== 1 ? 's' : ''}
                   </button>
                   <button onClick={exportCSV} style={{padding:'11px 14px',background:'rgba(45,74,45,0.06)',border:'1px solid rgba(45,74,45,0.15)',color:'var(--pine)',borderRadius:'6px',cursor:'pointer',textAlign:'left',fontSize:'13px',fontFamily:"'DM Sans',sans-serif",fontWeight:500}}>
                     ⬇ Export All Registrations CSV
@@ -405,6 +445,7 @@ export default function AdminDashboard() {
                   <div>
                     <p style={{fontWeight:600,marginBottom:'2px'}}>{r.full_name} <span style={{fontWeight:400,color:'var(--bark)',fontSize:'13px'}}>· {r.email}</span></p>
                     {r.reason&&<p style={{fontSize:'13px',color:'var(--bark)',fontStyle:'italic',marginBottom:'3px'}}>"{r.reason}"</p>}
+                    {r.status==='approved'&&r.username&&<p style={{fontSize:'12px',color:'#065F46',marginBottom:'3px'}}>✓ Created as: <strong>{r.username}</strong></p>}
                     <p style={{fontSize:'11px',color:'rgba(107,66,38,0.4)'}}>{new Date(r.created_at).toLocaleString()}</p>
                   </div>
                   <div style={{display:'flex',gap:'8px'}}>

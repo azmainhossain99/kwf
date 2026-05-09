@@ -66,21 +66,21 @@ export async function GET(req: NextRequest) {
           r.full_name ILIKE ${'%'+search+'%'} OR
           r.phone ILIKE ${'%'+search+'%'}
         )
-        ORDER BY r.created_at DESC LIMIT 100
+        ORDER BY r.created_at DESC LIMIT 500
       `;
     } else if (status && status !== 'all') {
       rows = await sql`
         SELECT r.*, t.name as ticket_name FROM registrations r
         JOIN ticket_types t ON r.ticket_type_id = t.id
         WHERE r.is_deleted IS NOT TRUE AND r.payment_status = ${status}
-        ORDER BY r.created_at DESC LIMIT 100
+        ORDER BY r.created_at DESC LIMIT 500
       `;
     } else {
       rows = await sql`
         SELECT r.*, t.name as ticket_name FROM registrations r
         JOIN ticket_types t ON r.ticket_type_id = t.id
         WHERE r.is_deleted IS NOT TRUE
-        ORDER BY r.created_at DESC LIMIT 100
+        ORDER BY r.created_at DESC LIMIT 500
       `;
     }
     return NextResponse.json({ registrations: rows });
