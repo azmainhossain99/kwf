@@ -17,6 +17,7 @@ const BD_PHONE = /^(?:\+?88)?01[3-9]\d{8}$/;
 
 export default function RegisterPage() {
   const [tickets, setTickets] = useState<TicketType[]>([]);
+  const [staffList, setStaffList] = useState<string[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [step, setStep] = useState<'select'|'details'|'payment'|'success'>('select');
   const [loading, setLoading] = useState(false);
@@ -31,6 +32,11 @@ export default function RegisterPage() {
 
   useEffect(() => {
     fetch('/api/ticket-types').then(r => r.json()).then(d => setTickets(d.tickets || []));
+    // Fetch active staff for the received_by dropdown
+    fetch('/api/admin/users').then(r => r.json()).then(d => {
+      const names = (d.users || []).map((u: any) => u.username);
+      setStaffList(names);
+    }).catch(() => {});
   }, []);
 
   const updateCart = (ticket: TicketType, delta: number) => {
@@ -280,8 +286,18 @@ export default function RegisterPage() {
                 <input className="kwf-input" name="transaction_id" value={form.transaction_id} onChange={handleChange} placeholder="e.g. 8N4A5T3X2Q" />
               </div>
               <div>
-                <label className="kwf-label">Received By * <span style={{ fontSize: '11px', fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(Staff name who collected your payment)</span></label>
-                <input className="kwf-input" name="received_by" value={form.received_by} onChange={handleChange} placeholder="Name of staff / counter who took your money" />
+              <div>
+                <label className="kwf-label">Received By * <span style={{ fontSize: '11px', fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(Select the staff who collected your payment)</span></label>
+                <select className="kwf-input" name="received_by" value={form.received_by} onChange={handleChange}>
+                  <option value="">— Select staff member —</option>
+                  {staffList.filter(s => s !== 'superadmin').map(s => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+                {staffList.length === 0 && (
+                  <p style={{ fontSize: '12px', color: 'var(--bark)', marginTop: '4px' }}>Loading staff list...</p>
+                )}
+              </div>
               </div>
             </div>
 

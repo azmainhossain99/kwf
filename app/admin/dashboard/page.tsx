@@ -347,12 +347,20 @@ export default function AdminDashboard() {
               <div style={{background:'white',border:'1px solid rgba(196,75,43,0.08)',borderRadius:'8px',padding:'20px',boxShadow:'0 1px 4px rgba(0,0,0,0.04)'}}>
                 <p style={{fontFamily:"'Playfair Display',serif",fontSize:'16px',color:'var(--dark)',marginBottom:'16px',fontWeight:700}}>Quick Actions</p>
                 <div style={{display:'flex',flexDirection:'column',gap:'10px'}}>
-                  <button onClick={()=>navigateToFiltered('pending')} style={{padding:'11px 14px',background:'rgba(146,64,14,0.06)',border:'1px solid rgba(146,64,14,0.15)',color:'#92400E',borderRadius:'6px',cursor:'pointer',textAlign:'left',fontSize:'13px',fontFamily:"'DM Sans',sans-serif",fontWeight:500}}>
-                    ⏳ Review {computedStats.pending} Pending Payment{computedStats.pending !== 1 ? 's' : ''}
-                  </button>
-                  <button onClick={exportCSV} style={{padding:'11px 14px',background:'rgba(45,74,45,0.06)',border:'1px solid rgba(45,74,45,0.15)',color:'var(--pine)',borderRadius:'6px',cursor:'pointer',textAlign:'left',fontSize:'13px',fontFamily:"'DM Sans',sans-serif",fontWeight:500}}>
-                    ⬇ Export All Registrations CSV
-                  </button>
+                  {/* Staff money dashboard - prominent for all users */}
+                  <a href="/admin/money" style={{display:'block',padding:'11px 14px',background:'rgba(146,64,14,0.08)',border:'1px solid rgba(146,64,14,0.2)',color:'#92400E',borderRadius:'6px',textAlign:'left',fontSize:'13px',fontFamily:"'DM Sans',sans-serif",fontWeight:600,textDecoration:'none'}}>
+                    💰 My Money Dashboard
+                  </a>
+                  {isSuperAdmin && (
+                    <button onClick={()=>navigateToFiltered('pending')} style={{padding:'11px 14px',background:'rgba(146,64,14,0.06)',border:'1px solid rgba(146,64,14,0.15)',color:'#92400E',borderRadius:'6px',cursor:'pointer',textAlign:'left',fontSize:'13px',fontFamily:"'DM Sans',sans-serif",fontWeight:500}}>
+                      ⏳ Review {computedStats.pending} Pending Payment{computedStats.pending !== 1 ? 's' : ''}
+                    </button>
+                  )}
+                  {isSuperAdmin && (
+                    <button onClick={exportCSV} style={{padding:'11px 14px',background:'rgba(45,74,45,0.06)',border:'1px solid rgba(45,74,45,0.15)',color:'var(--pine)',borderRadius:'6px',cursor:'pointer',textAlign:'left',fontSize:'13px',fontFamily:"'DM Sans',sans-serif",fontWeight:500}}>
+                      ⬇ Export All Registrations CSV
+                    </button>
+                  )}
                   <a href="/admin/games" style={{display:'block',padding:'11px 14px',background:'rgba(196,75,43,0.06)',border:'1px solid rgba(196,75,43,0.15)',color:'var(--rust)',borderRadius:'6px',textAlign:'left',fontSize:'13px',fontFamily:"'DM Sans',sans-serif",fontWeight:500,textDecoration:'none'}}>
                     🎮 Open Games Manager
                   </a>
@@ -403,17 +411,39 @@ export default function AdminDashboard() {
           <div className="page-enter">
             <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:'26px',color:'var(--dark)',marginBottom:'20px'}}>Access Management</h1>
             <div style={{background:'white',border:'1px solid rgba(196,75,43,0.08)',borderRadius:'8px',marginBottom:'20px',overflow:'hidden',boxShadow:'0 1px 4px rgba(0,0,0,0.04)'}}>
-              <div style={{padding:'14px 20px',borderBottom:'1px solid rgba(196,75,43,0.08)'}}><h2 style={{fontFamily:"'Playfair Display',serif",fontSize:'17px'}}>Admin Users</h2></div>
+              <div style={{padding:'14px 20px',borderBottom:'1px solid rgba(196,75,43,0.08)',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                <h2 style={{fontFamily:"'Playfair Display',serif",fontSize:'17px'}}>Admin Users</h2>
+                <span style={{fontSize:'12px',color:'var(--bark)'}}>{adminUsers.length} users</span>
+              </div>
               <div style={{overflowX:'auto'}}>
                 <table style={{width:'100%',borderCollapse:'collapse',fontSize:'13px',minWidth:'400px'}}>
-                  <thead><tr style={{background:'rgba(196,75,43,0.04)',borderBottom:'1px solid rgba(196,75,43,0.1)'}}><th style={{padding:'10px 16px',textAlign:'left',fontWeight:600,fontSize:'11px',letterSpacing:'0.06em',textTransform:'uppercase',color:'var(--bark)'}}>Username</th><th style={{padding:'10px 16px',textAlign:'left',fontWeight:600,fontSize:'11px',letterSpacing:'0.06em',textTransform:'uppercase',color:'var(--bark)'}}>Role</th><th style={{padding:'10px 16px',textAlign:'left',fontWeight:600,fontSize:'11px',letterSpacing:'0.06em',textTransform:'uppercase',color:'var(--bark)'}}>Joined</th><th style={{padding:'10px 16px',textAlign:'left',fontWeight:600,fontSize:'11px',letterSpacing:'0.06em',textTransform:'uppercase',color:'var(--bark)'}}>Action</th></tr></thead>
+                  <thead><tr style={{background:'rgba(196,75,43,0.04)',borderBottom:'1px solid rgba(196,75,43,0.1)'}}>
+                    {['Username','Role','Joined','Actions'].map(h=>(
+                      <th key={h} style={{padding:'10px 16px',textAlign:'left',fontWeight:600,fontSize:'11px',letterSpacing:'0.06em',textTransform:'uppercase',color:'var(--bark)'}}>{h}</th>
+                    ))}
+                  </tr></thead>
                   <tbody>
                     {adminUsers.map(u=>(
                       <tr key={u.id} style={{borderBottom:'1px solid rgba(196,75,43,0.06)'}}>
                         <td style={{padding:'11px 16px',fontWeight:600}}>{u.username}</td>
-                        <td style={{padding:'11px 16px'}}><span style={{background:u.role==='superadmin'?'rgba(212,168,83,0.15)':'rgba(196,75,43,0.08)',color:u.role==='superadmin'?'var(--bark)':'var(--rust)',padding:'2px 10px',fontSize:'11px',fontWeight:600,borderRadius:'99px',textTransform:'uppercase'}}>{u.role}</span></td>
+                        <td style={{padding:'11px 16px'}}>
+                          <span style={{background:u.role==='superadmin'?'rgba(212,168,83,0.15)':'rgba(196,75,43,0.08)',color:u.role==='superadmin'?'var(--bark)':'var(--rust)',padding:'2px 10px',fontSize:'11px',fontWeight:600,borderRadius:'99px',textTransform:'uppercase'}}>{u.role}</span>
+                        </td>
                         <td style={{padding:'11px 16px',color:'var(--bark)',fontSize:'12px'}}>{new Date(u.created_at).toLocaleDateString()}</td>
-                        <td style={{padding:'11px 16px'}}><button onClick={()=>setPwForm(f=>({...f,targetUser:u.username}))} style={{background:'none',border:'1px solid rgba(196,75,43,0.2)',color:'var(--rust)',padding:'5px 12px',fontSize:'12px',cursor:'pointer',borderRadius:'4px'}}>Reset PW</button></td>
+                        <td style={{padding:'11px 16px'}}>
+                          <div style={{display:'flex',gap:'6px'}}>
+                            <button onClick={()=>setPwForm(f=>({...f,targetUser:u.username}))} style={{background:'none',border:'1px solid rgba(196,75,43,0.2)',color:'var(--rust)',padding:'5px 12px',fontSize:'12px',cursor:'pointer',borderRadius:'4px'}}>Reset PW</button>
+                            {u.role!=='superadmin'&&(
+                              <button onClick={async()=>{
+                                if(!confirm(`Remove ${u.username}? This cannot be undone.`)) return;
+                                await fetch('/api/admin/users',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.username})});
+                                fetchAdminUsers();
+                              }} style={{background:'#FEE2E2',color:'#991B1B',border:'1px solid #FECACA',padding:'5px 10px',fontSize:'12px',cursor:'pointer',borderRadius:'4px'}}>
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
