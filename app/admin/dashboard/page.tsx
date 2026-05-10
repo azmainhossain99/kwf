@@ -351,12 +351,12 @@ export default function AdminDashboard() {
                   <a href="/admin/money" style={{display:'block',padding:'11px 14px',background:'rgba(146,64,14,0.08)',border:'1px solid rgba(146,64,14,0.2)',color:'#92400E',borderRadius:'6px',textAlign:'left',fontSize:'13px',fontFamily:"'DM Sans',sans-serif",fontWeight:600,textDecoration:'none'}}>
                     💰 My Money Dashboard
                   </a>
-                  {isSuperAdmin && (
+                  {user?.role==='superadmin' && (
                     <button onClick={()=>navigateToFiltered('pending')} style={{padding:'11px 14px',background:'rgba(146,64,14,0.06)',border:'1px solid rgba(146,64,14,0.15)',color:'#92400E',borderRadius:'6px',cursor:'pointer',textAlign:'left',fontSize:'13px',fontFamily:"'DM Sans',sans-serif",fontWeight:500}}>
                       ⏳ Review {computedStats.pending} Pending Payment{computedStats.pending !== 1 ? 's' : ''}
                     </button>
                   )}
-                  {isSuperAdmin && (
+                  {user?.role==='superadmin' && (
                     <button onClick={exportCSV} style={{padding:'11px 14px',background:'rgba(45,74,45,0.06)',border:'1px solid rgba(45,74,45,0.15)',color:'var(--pine)',borderRadius:'6px',cursor:'pointer',textAlign:'left',fontSize:'13px',fontFamily:"'DM Sans',sans-serif",fontWeight:500}}>
                       ⬇ Export All Registrations CSV
                     </button>
